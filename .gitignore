@@ -4,3 +4,8 @@ __pycache__/
 .env.local
 local_smtp_secret.json
 data/sent_history.json
+data/gmail_sync.json
+data/email_blocklist.json
+data/mx_cache.json
+external_repos/
+data/zalo_sent_history.json

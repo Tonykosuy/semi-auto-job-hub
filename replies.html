@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics &amp; Phân Tích Phản Hồi HR | Job Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .charts-grid-top {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .charts-grid-bottom {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1080px) {
+      .charts-grid-top, .charts-grid-bottom {
+        grid-template-columns: 1fr;
+      }
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-xs);
+    }
+    .chart-card h3 {
+      margin: 0 0 3px;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+    .chart-card-sub {
+      margin: 0 0 12px;
+      font-size: 0.76rem;
+      color: var(--text-light);
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <a href="index.html" class="btn btn-sm"><i class="fa-solid fa-arrow-left"></i> Quay lại Job Hub</a>
+        <div>
+          <h1 class="brand-title">Analytics &amp; Phân Tích Phản Hồi HR</h1>
+          <p class="brand-sub" id="sync-meta-line">Đang tải dữ liệu Gmail IMAP &amp; Nhật ký ứng tuyển...</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <select id="analytics-account-filter" class="filter-select" style="height:34px;">
+          <option value="all">Tất cả Gmail</option>
+        </select>
+        <button id="btn-sync-gmail" class="btn btn-accent btn-sm" type="button">
+          <i class="fa-solid fa-rotate"></i> Đồng bộ Tất cả Gmail
+        </button>
+        <button id="btn-export-sent-csv" class="btn btn-sm" type="button">
+          <i class="fa-solid fa-file-csv"></i> Xuất CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- 5 KPI Cards -->
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-head"><span class="kpi-label">Tổng Đã Gửi</span><span class="kpi-ico sky"><i class="fa-solid fa-paper-plane"></i></span></div>
+        <div class="kpi-value" id="kpi-total-sent">0</div>
+        <div class="kpi-sub">Gmail Sent &amp; Local History</div>
+      </div>
+      <div class="kpi-card" onclick="setAnalyticsReplyFilter('human')">
+        <div class="kpi-head"><span class="kpi-label">HR Rep Thật / Mời PV</span><span class="kpi-ico green"><i class="fa-solid fa-user-check"></i></span></div>
+        <div class="kpi-value" id="kpi-human-reply">0</div>
+        <div class="kpi-sub">Phản hồi từ người tuyển dụng</div>
+      </div>
+      <div class="kpi-card" onclick="setAnalyticsReplyFilter('auto_reply')">
+        <div class="kpi-head"><span class="kpi-label">Tự Động Trả Lời</span><span class="kpi-ico amber"><i class="fa-solid fa-robot"></i></span></div>
+        <div class="kpi-value" id="kpi-auto-reply">0</div>
+        <div class="kpi-sub">Auto-Reply / ATS / Portal Ticket</div>
+      </div>
+      <div class="kpi-card" onclick="setAnalyticsReplyFilter('rejected')">
+        <div class="kpi-head"><span class="kpi-label">Từ Chối (Rejected)</span><span class="kpi-ico slate"><i class="fa-solid fa-ban"></i></span></div>
+        <div class="kpi-value" id="kpi-rejected">0</div>
+        <div class="kpi-sub">Không phù hợp đợt này</div>
+      </div>
+      <div class="kpi-card" onclick="setAnalyticsReplyFilter('bounced')">
+        <div class="kpi-head"><span class="kpi-label">Lỗi Địa Chỉ (Bounce)</span><span class="kpi-ico" style="background:#fef2f2;color:#dc2626;"><i class="fa-solid fa-triangle-exclamation"></i></span></div>
+        <div class="kpi-value" id="kpi-bounced">0</div>
+        <div class="kpi-sub">Đã tự đưa vào danh sách chặn</div>
+      </div>
+    </section>
+
+    <!-- 5 Interactive Charts -->
+    <section class="charts-grid-top">
+      <div class="chart-card">
+        <h3>1. Phân Bổ Loại Phản Hồi Gmail</h3>
+        <p class="chart-card-sub">Tách bạch HR Rep Thật vs Tự động trả lời vs Từ chối vs Bounce</p>
+        <div id="chart-donut-replies"></div>
+      </div>
+
+      <div class="chart-card">
+        <h3>2. Phễu Chuyển Đổi Ứng Tuyển</h3>
+        <p class="chart-card-sub">Kho Job &rarr; Có Kênh Trực Tiếp &rarr; Đã Gửi &rarr; Tự Động &rarr; HR Rep Thật</p>
+        <div id="chart-funnel"></div>
+      </div>
+
+      <div class="chart-card">
+        <h3>3. Kênh Liên Hệ Kho Việc Làm</h3>
+        <p class="chart-card-sub">Email HR MX OK vs SĐT/Zalo vs Săn HR vs Link/Portal</p>
+        <div id="chart-channels"></div>
+      </div>
+    </section>
+
+    <section class="charts-grid-bottom">
+      <div class="chart-card">
+        <h3>4. Biểu Đồ Gửi &amp; Phản Hồi Theo Ngày</h3>
+        <p class="chart-card-sub">Số thư đi và phản hồi về theo mốc thời gian gần nhất</p>
+        <div id="chart-timeline"></div>
+      </div>
+
+      <div class="chart-card">
+        <h3>5. Phân Bổ 15 Danh Mục Ngành Nghề</h3>
+        <p class="chart-card-sub">Tỷ trọng việc làm trong dữ liệu hiện tại</p>
+        <div id="chart-categories"></div>
+      </div>
+    </section>
+
+    <!-- Upgraded 4-Way Replies Section -->
+    <section class="panel-section-card">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.05rem;">Chi Tiết Hộp Thư Phản Hồi (4 Nhóm Minh Bạch)</h2>
+          <p style="margin:2px 0 0; font-size:0.78rem; color:#64748b;">Mỗi thư đính kèm lý do phân loại chi tiết và hỗ trợ dịch nhanh sang Tiếng Việt.</p>
+        </div>
+        <button id="btn-translate-all" class="btn btn-sm btn-success" type="button">
+          <i class="fa-solid fa-language"></i> Dịch Tất Cả Thư Hiển Thị
+        </button>
+      </div>
+
+      <div class="reply-filter-bar">
+        <div id="analytics-reply-pills" style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button class="reply-pill active" data-rf="all" type="button">Tất cả (<span id="ap-all">0</span>)</button>
+          <button class="reply-pill" data-rf="human" type="button" style="border-color:#a7f3d0;">🔥 HR Rep Thật &amp; Mời PV (<span id="ap-human">0</span>)</button>
+          <button class="reply-pill" data-rf="auto_reply" type="button">🤖 Tự Động Trả Lời (<span id="ap-auto">0</span>)</button>
+          <button class="reply-pill" data-rf="rejected" type="button">✋ Từ Chối (<span id="ap-rejected">0</span>)</button>
+          <button class="reply-pill" data-rf="bounced" type="button">⚠️ Lỗi Địa Chỉ / Bounce (<span id="ap-bounced">0</span>)</button>
+        </div>
+        <input id="analytics-reply-search" class="search-input" type="search" placeholder="Tìm người gửi, công ty, tiêu đề..." style="max-width:270px; height:34px;" />
+      </div>
+
+      <div id="analytics-replies-list"></div>
+    </section>
+
+    <!-- Sent History Paginated Table -->
+    <section class="panel-section-card">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0; font-size:1.05rem;">Nhật Ký Email Đã Gửi (<span id="sent-table-total">0</span>)</h2>
+          <p style="margin:2px 0 0; font-size:0.78rem; color:#64748b;">Dữ liệu đồng bộ giữa sent_history.json và Gmail Sent.</p>
+        </div>
+        <input id="sent-search-input" class="search-input" type="search" placeholder="Tìm công ty, email, tiêu đề đã gửi..." style="max-width:280px; height:34px;" />
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Công ty</th>
+              <th>Email Nhận</th>
+              <th>Tiêu đề đã gửi</th>
+              <th>Trạng thái phản hồi</th>
+              <th>Thời gian</th>
+            </tr>
+          </thead>
+          <tbody id="sent-history-tbody"></tbody>
+        </table>
+      </div>
+      <div id="sent-pagination" class="pagination-bar" style="margin-top:12px;"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="data/jobs_data.js"></script>
+  <script src="replies.js"></script>
+</body>
+</html>

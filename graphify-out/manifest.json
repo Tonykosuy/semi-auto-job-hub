@@ -1,0 +1,44 @@
+{
+  "app.js": {
+    "mtime": 1795489969.0639248,
+    "seen": 1795495813.306446,
+    "ast_hash": "d580fd2ebe428fa183c40ede96a1dca3",
+    "semantic_hash": "d580fd2ebe428fa183c40ede96a1dca3"
+  },
+  "bulk_mailer.py": {
+    "mtime": 1795488854.6832407,
+    "seen": 1795495813.3064578,
+    "ast_hash": "b355a18430b2594751fa2c86466b3576",
+    "semantic_hash": "b355a18430b2594751fa2c86466b3576"
+  },
+  "email_hygiene.py": {
+    "mtime": 1795488201.9513552,
+    "seen": 1795495813.306463,
+    "ast_hash": "886556323b49310d4bacea9b990aed8c",
+    "semantic_hash": "886556323b49310d4bacea9b990aed8c"
+  },
+  "replies.js": {
+    "mtime": 1795489558.7591772,
+    "seen": 1795495813.3064656,
+    "ast_hash": "f030269e4fac03dd0f909a1a9d19785c",
+    "semantic_hash": "f030269e4fac03dd0f909a1a9d19785c"
+  },
+  "scraper.py": {
+    "mtime": 1795488571.7449808,
+    "seen": 1795495813.306473,
+    "ast_hash": "5aaeddd91ea3005df0085053732b2a85",
+    "semantic_hash": "5aaeddd91ea3005df0085053732b2a85"
+  },
+  "sources_catalog.py": {
+    "mtime": 1795488308.4862914,
+    "seen": 1795495813.3064759,
+    "ast_hash": "39307420965b3d5f01134cc675eecaed",
+    "semantic_hash": "39307420965b3d5f01134cc675eecaed"
+  },
+  "worldwide_crawler.py": {
+    "mtime": 1795489020.447556,
+    "seen": 1795495813.306482,
+    "ast_hash": "77ea85c5fca742e6a4cce511d9a7bc09",
+    "semantic_hash": "77ea85c5fca742e6a4cce511d9a7bc09"
+  }
+}

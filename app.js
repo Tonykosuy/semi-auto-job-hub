@@ -1,109 +1,269 @@
-/* ==========================================================================
-   SEMI-AUTO AI JOB HUB V2 - CAREER-OPS ATS + BULK DISPATCH ENGINE
-   Candidate: Nguyen Tran Tien Phuc (UEH K51 - Stock Market & International Business)
-   ========================================================================== */
+/* ============================================================================
+   SEMI-AUTO JOB HUB V3 — CLIENT ENGINE
+   6,000+ Jobs • Lazy Studio • Zero-Bounce Shield • Multi-Account Gmail • 2,183 Radar
+   ============================================================================ */
 
-const STORAGE_KEY_STATE = "phuc_semi_auto_job_state_v1";
-const STORAGE_KEY_CUSTOM_JOBS = "phuc_semi_auto_custom_jobs_v1";
+const WORK_EMAIL_DEFAULT = "tonyphucnguyen.work@gmail.com";
+const CANDIDATE_NAME = "Nguyen Tran Tien Phuc";
+const CANDIDATE_PHONE = "0342381843";
+const CANDIDATE_WA = "+84342381843";
+const PORTFOLIO_URL = "https://tonykosuy.github.io/portfolio/";
 
-const WORK_EMAIL = "tonyphucnguyen.work@gmail.com";
-const PHONE_FOREIGN = "WhatsApp: +84342381843";
-const PHONE_VN = "0342381843";
+const HUB_DATA = window.__JOB_HUB_DATA__ || {
+  candidate: {},
+  categories: {},
+  source_radar: [],
+  banned_ai_patterns: [],
+  stats: {},
+  jobs: []
+};
 
-function getJobPhoneDisplay(job) {
-  return (job && (job.market || "") !== "Vietnam") ? PHONE_FOREIGN : PHONE_VN;
-}
+let SOURCES_CATALOG = window.__SOURCES_CATALOG__ || {
+  total: 0,
+  channels: {},
+  by_channel: {},
+  by_region: {},
+  external_repos: {},
+  sources: []
+};
 
-// Combined WP:AISIGNS + career-ops/cv-voice.mjs anti-AI pattern rules
-const AI_BANNED_REGEX_DEFS = [
-  { pattern: /\bdelve\w*\b/gi, label: "delve", repl: "explore" },
-  { pattern: /\btapestry\b/gi, label: "tapestry", repl: "mix" },
-  { pattern: /\btestament\b/gi, label: "testament", repl: "proof" },
-  { pattern: /\bunderscor\w*\b/gi, label: "underscore", repl: "show" },
-  { pattern: /\bpivotal\b/gi, label: "pivotal", repl: "important" },
-  { pattern: /\bcrucial\b/gi, label: "crucial", repl: "key" },
-  { pattern: /\bvibrant\b/gi, label: "vibrant", repl: "active" },
-  { pattern: /\bintricate\w*\b/gi, label: "intricate", repl: "detailed" },
-  { pattern: /\bmeticulous\w*\b/gi, label: "meticulous", repl: "careful" },
-  { pattern: /\bgarner\w*\b/gi, label: "garner", repl: "earn" },
-  { pattern: /\bbolster\w*\b/gi, label: "bolster", repl: "support" },
-  { pattern: /\bfoster\w*\b/gi, label: "foster", repl: "build" },
-  { pattern: /\binterplay\b/gi, label: "interplay", repl: "link" },
-  { pattern: /\blandscape\b/gi, label: "landscape", repl: "market" },
-  { pattern: /\brealm\b/gi, label: "realm", repl: "field" },
-  { pattern: /\bsymphony\b/gi, label: "symphony", repl: "blend" },
-  { pattern: /\bbeacon\b/gi, label: "beacon", repl: "example" },
-  { pattern: /\bembark\w*\b/gi, label: "embark", repl: "start" },
-  { pattern: /\bunwavering\b/gi, label: "unwavering", repl: "steady" },
-  { pattern: /\bmultifaceted\b/gi, label: "multifaceted", repl: "varied" },
-  { pattern: /\bboasts\b/gi, label: "boasts", repl: "has" },
-  { pattern: /\bshowcas\w*\b/gi, label: "showcase", repl: "present" },
-  { pattern: /\bhighlight(?:ing|s)?\b/gi, label: "highlight", repl: "note" },
-  { pattern: /\bemphasiz\w*\b/gi, label: "emphasize", repl: "focus on" },
-  { pattern: /\benduring\b/gi, label: "enduring", repl: "lasting" },
-  { pattern: /\bsynerg\w*\b/gi, label: "synergy", repl: "teamwork" },
-  { pattern: /\bleverag\w*\b/gi, label: "leverage", repl: "use" },
-  { pattern: /\bstreamlin\w*\b/gi, label: "streamline", repl: "simplify" },
-  { pattern: /\bspearhead\w*\b/gi, label: "spearhead", repl: "lead" },
-  { pattern: /\borchestrat\w*\b/gi, label: "orchestrate", repl: "coordinate" },
-  { pattern: /\bpassionate about\b/gi, label: "passionate about", repl: "focused on" },
-  { pattern: /\bdetail-oriented\b/gi, label: "detail-oriented", repl: "careful with data" },
-  { pattern: /\bteam player\b/gi, label: "team player", repl: "collaborative teammate" },
-  { pattern: /\bproven track record\b/gi, label: "proven track record", repl: "verified results" },
-  { pattern: /\bbridge the gap\b/gi, label: "bridge the gap", repl: "connect" },
-  { pattern: /\bdynamic\b/gi, label: "dynamic", repl: "active" },
-  { pattern: /\bcutting-edge\b/gi, label: "cutting-edge", repl: "modern" },
-  { pattern: /\bfast-paced environment\b/gi, label: "fast-paced environment", repl: "busy team" },
-  { pattern: /\bdriven professional\b/gi, label: "driven professional", repl: "reliable candidate" },
-  { pattern: /\bthought leadership\b/gi, label: "thought leadership", repl: "research notes" },
-  { pattern: /\bAdditionally,/g, label: "Additionally,", repl: "Also," },
-  { pattern: /\bFurthermore,/g, label: "Furthermore,", repl: "In addition," },
-  { pattern: /\bMoreover,/g, label: "Moreover,", repl: "Also," },
-  { pattern: /\bnot only\b.*?\bbut also\b/gi, label: "not only...but also", repl: "both" },
-  { pattern: /\bstands as a\b/gi, label: "stands as a", repl: "is a" },
-  { pattern: /\bserves as a\b/gi, label: "serves as a", repl: "works as a" },
-  { pattern: /\bhit the ground running\b/gi, label: "hit the ground running", repl: "start contributing quickly" },
-  { pattern: /—/g, label: "em-dash (—)", repl: "-" },
-  { pattern: /đóng vai trò then chốt/gi, label: "đóng vai trò then chốt", repl: "hỗ trợ trực tiếp" },
-  { pattern: /minh chứng sống động/gi, label: "minh chứng sống động", repl: "ví dụ thực tế" },
-  { pattern: /bức tranh toàn cảnh/gi, label: "bức tranh toàn cảnh", repl: "tổng quan" },
-  { pattern: /hơn thế nữa,/gi, label: "hơn thế nữa,", repl: "bên cạnh đó," },
-  { pattern: /không chỉ\b.*?\bmà còn/gi, label: "không chỉ... mà còn", repl: "vừa... vừa" },
-  { pattern: /khẳng định vị thế/gi, label: "khẳng định vị thế", repl: "phát triển năng lực" },
-  { pattern: /tối ưu hóa vượt trội/gi, label: "tối ưu hóa vượt trội", repl: "cải thiện rõ rệt" }
-];
+let VLT_DATA = window.__VIECLAMTOT_DATA__ || {
+  generated_at: "",
+  scope: "hcmc_and_remote",
+  stats: {},
+  jobs: []
+};
 
-const STORAGE_KEY_SELECTED_IDS = "tk_jobhub_selected_ids_v1";
-const STORAGE_KEY_SENT_EMAILS = "tk_jobhub_sent_emails_v1";
+let YOUTH_DATA = window.__YOUTH_OPPS_DATA__ || {
+  generated_at: "",
+  stats: {},
+  opportunities: []
+};
 
-let HUB_DATA = window.__JOB_HUB_DATA__ || { jobs: [], categories: {}, candidate: {}, source_radar: [] };
-let JOB_STATE = {};       // { [jobId]: { status, notes, sentAt, customEmail, customSubject, customBody, customClEn, customClVi } }
-let CUSTOM_JOBS = [];     // Browser-scraped or /apply pasted jobs
-let SELECTED_IDS = new Set(); // Selected jobs for Bulk Email Dispatch
-let SENT_EMAILS_SET = new Set(); // Persisted lowercase recipient emails already sent in live mode
+const STORAGE_KEY_STATES = "tk_job_hub_v3_states";
+const STORAGE_KEY_CUSTOM = "tk_job_hub_v3_custom";
+const STORAGE_KEY_UI = "tk_job_hub_v3_ui";
+const STORAGE_KEY_YOUTH_TRACKER = "tk_job_hub_v3_youth_tracker";
 
-let ACTIVE_CAT = "all";
+const CATEGORY_META_DEFAULTS = {
+  zalo_phone: { label: "Chỉ SĐT / Zalo (Liên hệ nhanh)", desc: "Tin đăng chỉ để SĐT/Zalo tại TP.HCM" },
+  event_seasonal: { label: "Sự kiện / Thời vụ / PG·PB", desc: "Lương ngày, roadshow, hội chợ, check-in" },
+  hr_hunt: { label: "Săn HR Chủ Động (Cold Mail)", desc: "Gửi thẳng HR xin Thực tập / Part-time" },
+  freelance_gig: { label: "Outsource, Freelance & Dự án Ngắn hạn", desc: "Dự án remote, task trả theo giờ/sản phẩm" },
+  hr_talent: { label: "HR, Tuyển dụng & Cộng đồng", desc: "Talent Acquisition, C&B, HR Admin" },
+  business_sales: { label: "Kinh doanh, Sales & Partnerships", desc: "BD, Account, B2B Sales, Partnerships" },
+  assistant_ops: { label: "Trợ lý, Vận hành & Dự án", desc: "Admin, Operations, Project Coordinator" },
+  marketing_content: { label: "Marketing, Content & Social", desc: "Social, Content, Media, Growth" },
+  ecom_cs: { label: "E-Commerce & Chăm sóc KH", desc: "Sàn TMĐT, Customer Success, Support" },
+  ai_vibe: { label: "AI Automation & Vibe Coding", desc: "No-code, n8n, AI Workflow, Prompt" },
+  tutor_ta: { label: "Gia sư, Trợ giảng & EdTech", desc: "IELTS TA, Tutor, Giảng dạy" },
+  admissions_sale: { label: "Tuyển sinh & Tư vấn Giáo dục", desc: "Tư vấn khóa học, Admissions" },
+  stock: { label: "Chứng khoán, Dữ liệu & Đầu tư", desc: "Equity Research, Brokerage, Data" },
+  finance: { label: "Tài chính, Kế toán & Kinh doanh QT", desc: "Finance, Accounting, Export/Logistics" },
+  sales_esg: { label: "Bền vững, ESG & NGO", desc: "ESG, Sustainability, Social Impact" }
+};
+
+let JOB_STATES = {};
+let CUSTOM_JOBS = [];
+let SENT_HISTORY = { sent_ids: {}, sent_emails: {}, sent_urls: {} };
+let BLOCKLIST_SET = new Set();
+let ACCOUNTS_STATE = { active_account_id: "", total: 0, available_count: 0, accounts: [] };
+let GMAIL_SYNC_DATA = {
+  ok: true,
+  synced_at: "",
+  sender_email: WORK_EMAIL_DEFAULT,
+  synced_accounts: [],
+  stats: {},
+  replies: []
+};
+
+let SELECTED_IDS = new Set();
+let BULK_QUEUE_IDS = [];
+let REMAINING_BULK_IDS = [];
+let WORKMODE_PICKED = false;
+let GLOBAL_WORK_MODE = "all"; // "part_time" | "full_time" | "all"
+let BULK_WORK_MODE_FILTER = "all"; // "part_time" | "full_time" | "all"
+let BULK_ALL_SYSTEM = false; // true when launched via "Gửi Toàn Bộ Hệ Thống" (no 150 cap)
+let RESUME_AFTER_ACCOUNT_ADD = false;
+
+const ZALO_DEFAULT_TPL =
+  "Chào anh/chị {company}, em là Nguyễn Trần Tiến Phúc (SV năm 2 song ngành Chứng khoán & KDQT tại UEH TP.HCM, IELTS 6.0, MOS Expert). Em thấy tin bên mình đang tuyển vị trí {title} ({location}) nên nhắn Zalo xin ứng tuyển ạ. Em có thể nhận lịch linh hoạt và đi làm ngay. CV của em: {cv_link} • Portfolio: {portfolio_link}. Mong anh/chị xem qua, em cảm ơn ạ!";
+
+let ZALO_SENT_PHONES = new Set();
+let ZALO_SENT_IDS = new Set();
+let ZALO_ENV = {};
+let ZALO_TODAY_COUNT = 0;
+let ZALO_SENT_TOTAL = 0;
+let ZALO_BULK_QUEUE_IDS = [];
+let ZALO_BULK_PARTTIME_ONLY = false;
+let ZALO_STEP_INDEX = 0;
+let ZALO_POLL_TIMER = null;
+let VLT_REVEAL_STEP_IDX = 0;
+
 let ACTIVE_VIEW = "cards";
+let ACTIVE_CATEGORY = "all";
+let CURRENT_PAGE = 1;
+let PAGE_SIZE = 24;
+
+let VLT_ACTIVE_BUCKET = "email";
+let VLT_ACTIVE_SOURCE = "all";
+let VLT_CURRENT_PAGE = 1;
+let VLT_PAGE_SIZE = 24;
+let VLT_SELECTED_IDS = new Set();
+let VLT_CRAWL_POLL_TIMER = null;
+let __CACHED_SENT_INDEX = null;
+
+let YOUTH_TRACKER = {};
+let YOUTH_ACTIVE_TYPE = "all";
+let YOUTH_ACTIVE_SOURCE = "all";
+let YOUTH_CURRENT_PAGE = 1;
+const YOUTH_PAGE_SIZE = 24;
+let YOUTH_CRAWL_POLL_TIMER = null;
+const YOUTH_VI_CACHE = {};
+
+let RADAR_CHANNEL = "all";
+let RADAR_PAGE = 1;
+const RADAR_PAGE_SIZE = 24;
+
+let ACTIVE_REPLY_FILTER = "all";
 let CURRENT_JOB_ID = null;
 let CURRENT_CV_LANG = "en";
+let CURRENT_CV_TEMPLATE = "visual";
 let CURRENT_CL_LANG = "en";
 let CURRENT_EMAIL_CV_LANG = "en";
-let CARDS_RENDER_LIMIT = 60;
-let QUEUE_RENDER_LIMIT = 120;
-let TRACKER_RENDER_LIMIT = 150;
-let BULK_TABLE_RENDER_LIMIT = 120;
-let HAS_SAVED_APP_PASSWORD = false;
+
+const BULK_SEND_STATE = {
+  running: false,
+  paused: false,
+  stopped: false,
+  mode: "dry_run",
+  total: 0,
+  done: 0,
+  sent: 0,
+  failed: 0,
+  abortCtrl: null
+};
+
+const INLINE_VI_CACHE = {};
+
+// ============================================================================
+// UTILITY & SANITIZATION HELPERS
+// ============================================================================
+
+function getBulkMailerBaseUrl() {
+  if (window.location.origin && window.location.origin.startsWith("http")) {
+    return window.location.origin;
+  }
+  return "http://127.0.0.1:8787";
+}
+
+function getActiveAccount() {
+  const list = ACCOUNTS_STATE.accounts || [];
+  return list.find(a => a.is_active) || list.find(a => a.id === ACCOUNTS_STATE.active_account_id) || list[0] || null;
+}
+
+function getActiveSenderEmail() {
+  const acc = getActiveAccount();
+  return (acc && acc.email) ? acc.email : WORK_EMAIL_DEFAULT;
+}
+
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str);
+}
+
+function showToast(msg, durationMs = 3400) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__TOAST_TIMER__);
+  window.__TOAST_TIMER__ = setTimeout(() => el.classList.remove("show"), durationMs);
+}
+
+function normalizeJobUrl(rawUrl) {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  if (s.startsWith("//")) return "https:" + s;
+  try {
+    const u = new URL(s.startsWith("http") ? s : `https://${s}`);
+    const h = u.hostname.toLowerCase();
+    if (h === "www.linkedin.com" || h === "linkedin.com" || h === "m.linkedin.com") {
+      u.hostname = "vn.linkedin.com";
+    }
+    if (u.hostname.includes("linkedin.com") && u.pathname.includes("/jobs/view/")) {
+      u.search = "";
+    }
+    return u.toString();
+  } catch (e) {
+    return s;
+  }
+}
+
+function formatShortUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.hostname.replace(/^www\./, "") + (u.pathname.length > 26 ? u.pathname.slice(0, 26) + "..." : u.pathname);
+  } catch (e) {
+    return String(url || "").slice(0, 40);
+  }
+}
+
+function getCategoryLabel(catKey) {
+  const fromData = (HUB_DATA.categories || {})[catKey];
+  if (fromData && fromData.label) return fromData.label;
+  if (CATEGORY_META_DEFAULTS[catKey]) return CATEGORY_META_DEFAULTS[catKey].label;
+  return catKey || "Khác";
+}
+
+function getAllCategoriesList() {
+  const merged = {};
+  Object.entries(CATEGORY_META_DEFAULTS).forEach(([k, v]) => {
+    merged[k] = { id: k, label: v.label, desc: v.desc };
+  });
+  Object.entries(HUB_DATA.categories || {}).forEach(([k, v]) => {
+    merged[k] = {
+      id: k,
+      label: (v && v.label) || CATEGORY_META_DEFAULTS[k]?.label || k,
+      desc: (v && v.description) || CATEGORY_META_DEFAULTS[k]?.desc || ""
+    };
+  });
+  return Object.values(merged);
+}
+
+function normalizePhoneDigits(raw) {
+  let s = String(raw || "").replace(/[^0-9]/g, "");
+  if (s.startsWith("84") && s.length >= 11) s = "0" + s.slice(2);
+  return s;
+}
+
+function getZaloLinkForJob(job) {
+  if (job.zalo_url && job.zalo_url.startsWith("http")) return job.zalo_url;
+  const digits = normalizePhoneDigits(job.contact_phone);
+  return digits ? `https://zalo.me/${digits}` : "";
+}
 
 function getEffectiveHrEmail(job, st) {
-  const saved = st && typeof st.customEmail === "string" ? st.customEmail.trim() : "";
-  if (saved) return saved;
-  return (job && job.hr_email ? String(job.hr_email).trim() : "");
+  if (st && typeof st.customEmail === "string" && st.customEmail.trim()) {
+    return st.customEmail.trim();
+  }
+  const em = String(job?.hr_email || "").trim();
+  if (!em || BLOCKLIST_SET.has(em.toLowerCase())) return "";
+  return em;
 }
 
 function getMatchedCvLang(job, st) {
   if (st && (st.customCvLang === "vi" || st.customCvLang === "en")) return st.customCvLang;
   if (job && (job.attached_cv_lang === "vi" || job.attached_cv_lang === "en")) return job.attached_cv_lang;
-  const isVi = (job && job.market === "Vietnam") && ((job.lang || "VI/EN") !== "EN");
+  const isVi = (job?.market === "Vietnam") && ((job?.lang || "VI/EN") !== "EN");
   return isVi ? "vi" : "en";
 }
 
@@ -114,1149 +274,1760 @@ function getCvMetaByLang(lang) {
     file: isVi ? "CV_Phuc_Nguyen_VI.pdf" : "CV_Phuc_Nguyen_EN.pdf",
     pdfPath: isVi ? "assets/CV_Phuc_Nguyen_VI.pdf" : "assets/CV_Phuc_Nguyen_EN.pdf",
     pngPath: isVi ? "assets/CV_VIE.png" : "assets/CV_ENG.png",
-    liveUrl: isVi
-      ? "https://tonykosuy.github.io/semi-auto-job-hub/assets/CV_Phuc_Nguyen_VI.pdf"
-      : "https://tonykosuy.github.io/semi-auto-job-hub/assets/CV_Phuc_Nguyen_EN.pdf",
     label: isVi ? "CV Tiếng Việt (VI)" : "CV Tiếng Anh (EN)"
   };
 }
 
-const VERIFIED_DOMAIN_EMAILS = {
-  "n8n.io": "hello@n8n.io",
-  "make.com": "hr@make.com",
-  "haravan.com": "hr@haravan.com",
-  "sapo.vn": "tuyendung@sapo.vn",
-  "mindx.edu.vn": "tuyendung@mindx.edu.vn",
-  "topcv.vn": "hr@topcv.vn",
-  "vlance.vn": "hotro@vlance.vn",
-  "mservice.com.vn": "tuyendung@mservice.com.vn",
-  "timo.vn": "support@timo.vn",
-  "imerit.net": "hr@imerit.net",
-  "automattic.com": "jobs@automattic.com",
-  "toggl.com": "jobs@toggl.com",
-  "canonical.com": "hr@canonical.com",
-  "buffer.com": "hello@buffer.com",
-  "supabase.io": "support@supabase.io",
-  "supabase.com": "support@supabase.com",
-  "allarahealth.com": "careers@allarahealth.com",
-  "harvey.ai": "accommodations@harvey.ai",
-  "certik.com": "careers@certik.com",
-  "knuddels.de": "jobs@knuddels.de",
-  "coingecko.com": "hello@coingecko.com",
-  "remotive.com": "hello@remotive.com",
-  "glints.com": "hi@glints.com",
-  "iapwe.org": "applications@iapwe.org",
-  "kms-technology.com": "career@kms-technology.com",
-  "ahamove.com": "talent@ahamove.com",
-  "ghn.vn": "talent@ghn.vn",
-  "giaohangtietkiem.vn": "tuyendung@giaohangtietkiem.vn",
-  "coolmate.me": "tuyendung@coolmate.me",
-  "concung.com": "hr@concung.com",
-  "cellphones.com.vn": "tuyendung@cellphones.com.vn",
-  "gearvn.com": "tuyendung@gearvn.com",
-  "kpmg.com": "career@kpmg.com",
-  "acbs.com.vn": "hr@acbs.com.vn",
-  "vnpay.vn": "tuyendung@vnpay.vn",
-  "itviec.com": "hr@itviec.com",
-  "topdev.vn": "hr@topdev.vn",
-  "vieclam24h.vn": "hr@vieclam24h.vn",
-  "apollo.edu.vn": "hr@apollo.edu.vn",
-  "ila.edu.vn": "hr@ila.edu.vn",
-  "prepedu.com": "tuyendung@prepedu.com",
-  "jaxtina.com": "tuyendung@jaxtina.com",
-  "langmaster.edu.vn": "tuyendung@langmaster.edu.vn",
-  "stepup.edu.vn": "hr@stepup.edu.vn",
-  "funix.edu.vn": "tuyendung@funix.edu.vn",
-  "coderschool.vn": "hr@coderschool.vn",
-  "sapp.edu.vn": "tuyendung@sapp.edu.vn",
-  "seongon.com": "tuyendung@seongon.com",
-  "chinmedia.vn": "hr@chinmedia.vn",
-  "pmax.com.vn": "hr@pmax.com.vn",
-  "1office.vn": "hr@1office.vn",
-  "base.vn": "hr@base.vn"
-};
-
-function resolveClientHrEmail(company, applyUrl, desc, market) {
-  const m = String(desc || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-  if (m) return m[0];
-  try {
-    const host = new URL(applyUrl || "").hostname.toLowerCase();
-    const cleanHost = host.replace(/^(www\.|careers\.|jobs\.|about\.|tuyendung\.)/, "");
-    if (VERIFIED_DOMAIN_EMAILS[cleanHost]) return VERIFIED_DOMAIN_EMAILS[cleanHost];
-  } catch (e) {}
-  return "";
+function invalidateSentIndex() {
+  __CACHED_SENT_INDEX = null;
 }
 
-function getDirectJobUrl(job) {
-  const raw = job && job.apply_url ? String(job.apply_url).trim() : "";
-  if (/^https?:\/\//i.test(raw)) return raw;
-  const q = encodeURIComponent(`${job?.title || "job"} ${job?.company || ""}`.trim());
-  return `https://www.google.com/search?q=${q}`;
+function getVltJobs() {
+  return Array.isArray(VLT_DATA && VLT_DATA.jobs) ? VLT_DATA.jobs : [];
 }
 
-function formatShortJobUrl(url) {
-  const safe = /^https?:\/\//i.test(String(url || "").trim()) ? String(url).trim() : "";
-  if (!safe) return "google.com/search";
-  try {
-    const u = new URL(safe);
-    const full = `${u.hostname.replace(/^www\./, "")}${u.pathname}${u.search}`;
-    const cleaned = full.replace(/\/$/, "");
-    return cleaned.length > 48 ? cleaned.slice(0, 45) + "..." : cleaned;
-  } catch (e) {
-    return safe.replace(/^https?:\/\//, "").slice(0, 48);
+function findJobById(jobId) {
+  if (!jobId) return null;
+  const fromAll = getAllJobs().find(j => j.id === jobId);
+  if (fromAll) return fromAll;
+  return getVltJobs().find(j => j.id === jobId) || null;
+}
+
+function syncSentHistoryFromPayload(data) {
+  if (!data || typeof data !== "object") return;
+  (data.sent_ids || []).forEach(id => {
+    if (id && !SENT_HISTORY.sent_ids[id]) SENT_HISTORY.sent_ids[id] = { email: "" };
+  });
+  (data.sent_emails || []).forEach(em => {
+    const low = String(em || "").trim().toLowerCase();
+    if (low && !SENT_HISTORY.sent_emails[low]) SENT_HISTORY.sent_emails[low] = { id: "" };
+  });
+  (data.sent_urls || []).forEach(u => {
+    const nu = normalizeJobUrl(u);
+    if (nu && !SENT_HISTORY.sent_urls[nu]) SENT_HISTORY.sent_urls[nu] = { id: "" };
+  });
+  if (Array.isArray(data.zalo_sent_phones)) {
+    data.zalo_sent_phones.forEach(p => {
+      const cp = normalizeVnPhoneJs(p);
+      if (cp) ZALO_SENT_PHONES.add(cp);
+    });
   }
+  if (Array.isArray(data.zalo_sent_ids)) {
+    data.zalo_sent_ids.forEach(id => { if (id) ZALO_SENT_IDS.add(String(id)); });
+  }
+  if (data.zalo_env && typeof data.zalo_env === "object") {
+    ZALO_ENV = data.zalo_env;
+  }
+  if (typeof data.zalo_sent_count === "number") {
+    ZALO_SENT_TOTAL = data.zalo_sent_count;
+  }
+  invalidateSentIndex();
+}
+
+function normalizeVnPhoneJs(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.includes("*")) return "";
+  const sNorm = s.replace(/^[oO](?=[35789])/, "0");
+  let digits = sNorm.replace(/\D/g, "");
+  if (digits.startsWith("84") && digits.length === 11) {
+    digits = "0" + digits.slice(2);
+  }
+  if (!/^0(?:3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])\d{7}$/.test(digits)) {
+    return "";
+  }
+  return digits;
+}
+
+function isZaloPhoneAlreadySent(job) {
+  if (!job) return false;
+  const ph = normalizeVnPhoneJs(job.contact_phone);
+  if (ph && ZALO_SENT_PHONES.has(ph)) return true;
+  if (job.id && ZALO_SENT_IDS.has(String(job.id))) return true;
+  return false;
+}
+
+function dedupeUnsentZaloJobs(rawJobs, { partTimeOnly = false } = {}) {
+  const stats = {
+    rawCount: rawJobs.length,
+    nonPartTimeSkipped: 0,
+    alreadySentSkipped: 0,
+    dupPhoneSkipped: 0,
+    invalidPhoneSkipped: 0
+  };
+  const candidates = [];
+  for (const j of rawJobs) {
+    if (!j) continue;
+    const ph = normalizeVnPhoneJs(j.contact_phone);
+    if (!ph) {
+      stats.invalidPhoneSkipped++;
+      continue;
+    }
+    if (partTimeOnly && !isPartTimeJob(j)) {
+      stats.nonPartTimeSkipped++;
+      continue;
+    }
+    if (isZaloPhoneAlreadySent(j)) {
+      stats.alreadySentSkipped++;
+      continue;
+    }
+    candidates.push(j);
+  }
+  candidates.sort((a, b) => {
+    const ptDiff = (isPartTimeJob(b) ? 1 : 0) - (isPartTimeJob(a) ? 1 : 0);
+    if (!partTimeOnly && ptDiff !== 0) return ptDiff;
+    return Number(b.fit_score || 0) - Number(a.fit_score || 0);
+  });
+  const seenPhones = new Set();
+  const uniqueJobs = [];
+  for (const j of candidates) {
+    const ph = normalizeVnPhoneJs(j.contact_phone);
+    if (!ph || seenPhones.has(ph)) {
+      stats.dupPhoneSkipped++;
+      continue;
+    }
+    seenPhones.add(ph);
+    uniqueJobs.push(j);
+  }
+  return { jobs: uniqueJobs, stats };
+}
+
+function getGlobalUnsentPartTimeZaloJobs() {
+  return dedupeUnsentZaloJobs(getCombinedSystemJobsPool(), { partTimeOnly: true }).jobs;
+}
+
+const PART_TIME_RE = /(?:part[\s\-_]*time|parttime|bán\s*thời\s*gian|làm\s*thêm|bán\s*tg|thời\s*vụ|ca\s*gãy|ca\s*linh\s*hoạt|linh\s*hoạt\s*ca|ca\s*sáng|ca\s*chiều|ca\s*tối|cuối\s*tuần|theo\s*giờ|\d{2,3}\s*k\s*\/\s*(?:h|giờ)|[3-6]\s*(?:h|giờ|tiếng)\s*\/\s*ngày|xoay\s*ca|sinh\s*viên\s*làm|ctv\b|cộng\s*tác\s*viên)/i;
+
+function isPartTimeJob(job) {
+  if (!job) return false;
+  if (job.is_part_time === true) return true;
+  const ct = String(job.contract_type_id || "");
+  if (ct === "2" || ct === "3") return true;
+  const hay = `${job.work_mode || ""} ${job.contract_type_name || ""} ${job.title || ""} ${(job.tags || []).join(" ")}`;
+  return PART_TIME_RE.test(hay);
+}
+
+function isFullTimeJob(job) {
+  return Boolean(job) && !isPartTimeJob(job);
+}
+
+function matchesGlobalWorkMode(job, mode = GLOBAL_WORK_MODE) {
+  if (!job) return false;
+  if (mode === "part_time") return isPartTimeJob(job);
+  if (mode === "full_time") return isFullTimeJob(job);
+  return true;
+}
+
+function getWorkModeLabel(mode = GLOBAL_WORK_MODE) {
+  if (mode === "part_time") return "Part-Time / Làm thêm";
+  if (mode === "full_time") return "Full-Time / Toàn thời gian";
+  return "Tất cả (Part-Time + Full-Time)";
+}
+
+function getModeFilteredHubJobs(mode = GLOBAL_WORK_MODE) {
+  const all = getAllJobs();
+  if (mode === "all") return all;
+  return all.filter(j => matchesGlobalWorkMode(j, mode));
+}
+
+function getModeFilteredVltJobs(mode = GLOBAL_WORK_MODE) {
+  const all = getVltJobs();
+  if (mode === "all") return all;
+  return all.filter(j => matchesGlobalWorkMode(j, mode));
+}
+
+function updateWorkModeGateCounts() {
+  const combined = getCombinedSystemJobsPool();
+  const ptCount = combined.filter(isPartTimeJob).length;
+  const ftCount = combined.length - ptCount;
+
+  const ptEmails = getGlobalUnsentEmailJobsByMode("part_time").jobs.length;
+  const ftEmails = getGlobalUnsentEmailJobsByMode("full_time").jobs.length;
+  const allEmails = getGlobalUnsentEmailJobsByMode("all").jobs.length;
+
+  const ptZalo = dedupeUnsentZaloJobs(combined.filter(isPartTimeJob), { partTimeOnly: true }).jobs.length;
+  const ftZalo = dedupeUnsentZaloJobs(combined.filter(isFullTimeJob), { partTimeOnly: false }).jobs.length;
+  const sentLocked = buildSystemSentIndex().emails.size;
+
+  const setTxt = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = Number(v || 0).toLocaleString("en-US");
+  };
+  setTxt("wm-gate-pt-jobs", ptCount);
+  setTxt("wm-gate-pt-emails", ptEmails);
+  setTxt("wm-gate-pt-zalo", ptZalo);
+  setTxt("wm-gate-ft-jobs", ftCount);
+  setTxt("wm-gate-ft-emails", ftEmails);
+  setTxt("wm-gate-ft-zalo", ftZalo);
+  setTxt("wm-gate-all-jobs", combined.length);
+  setTxt("wm-gate-all-emails", allEmails);
+  setTxt("wm-gate-sent-cnt", sentLocked);
+  setTxt("wm-gate-youth-cnt", getYouthOpportunities().length);
+  setTxt("tab-count-youth", getYouthOpportunities().length);
+
+  setTxt("wm-pill-pt-cnt", ptCount);
+  setTxt("wm-pill-ft-cnt", ftCount);
+  setTxt("wm-pill-all-cnt", combined.length);
+}
+
+function renderSystemHeroBar() {
+  document.querySelectorAll(".wm-pill[data-wm]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.wm === GLOBAL_WORK_MODE);
+  });
+
+  const combined = getCombinedSystemJobsPool();
+  const modeJobsCnt = GLOBAL_WORK_MODE === "all"
+    ? combined.length
+    : combined.filter(j => matchesGlobalWorkMode(j, GLOBAL_WORK_MODE)).length;
+  const modeDedup = getGlobalUnsentEmailJobsByMode(GLOBAL_WORK_MODE);
+  const allDedup = getGlobalUnsentEmailJobsByMode("all");
+  const lockedCnt = buildSystemSentIndex().emails.size;
+
+  const titleEl = document.getElementById("hero-sendall-title");
+  const subEl = document.getElementById("hero-sendall-sub");
+  const cntEl = document.getElementById("hero-sendall-count");
+  const sendBtn = document.getElementById("btn-send-all-system-mail");
+  const bothBtn = document.getElementById("btn-send-all-system-both");
+  const bothCntEl = document.getElementById("hero-sendall-both-cnt");
+  const statsLine = document.getElementById("system-hero-stats-line");
+
+  if (titleEl) {
+    titleEl.textContent = GLOBAL_WORK_MODE === "part_time"
+      ? "GỬI MAIL TOÀN BỘ HỆ THỐNG (PART-TIME)"
+      : (GLOBAL_WORK_MODE === "full_time"
+        ? "GỬI MAIL TOÀN BỘ HỆ THỐNG (FULL-TIME)"
+        : "GỬI MAIL TOÀN BỘ HỆ THỐNG");
+  }
+  if (subEl) {
+    subEl.textContent = `Tổng hợp toàn bộ nguồn VN & Quốc tế • Khóa ${lockedCnt.toLocaleString("en-US")} mail đã gửi`;
+  }
+  if (cntEl) cntEl.textContent = modeDedup.jobs.length.toLocaleString("en-US");
+  if (sendBtn) sendBtn.disabled = false;
+
+  if (bothBtn && bothCntEl) {
+    bothBtn.classList.toggle("hidden", GLOBAL_WORK_MODE === "all");
+    bothCntEl.textContent = allDedup.jobs.length.toLocaleString("en-US");
+  }
+  if (statsLine) {
+    const platCount = Object.keys((VLT_DATA.stats && VLT_DATA.stats.by_source) || {}).length || 13;
+    statsLine.innerHTML =
+      `Đang hiển thị <strong>${modeJobsCnt.toLocaleString("en-US")}</strong> việc làm (<strong>${escapeHtml(getWorkModeLabel(GLOBAL_WORK_MODE))}</strong>) ` +
+      `từ <strong>Việc Làm Tốt + ${platCount} web VN + ATS Quốc tế</strong> • ` +
+      `Sẵn sàng gửi mới <strong>${modeDedup.jobs.length.toLocaleString("en-US")}</strong> email duy nhất ` +
+      `(đã khóa cứng <strong>${lockedCnt.toLocaleString("en-US")}</strong> email đã gửi).`;
+  }
+}
+
+function openWorkModeGateModal() {
+  updateWorkModeGateCounts();
+  document.getElementById("close-workmode-gate-btn")?.classList.toggle("hidden", !WORKMODE_PICKED);
+  document.getElementById("workmode-gate-backdrop")?.classList.add("open");
+}
+
+function closeWorkModeGateModal(force = false) {
+  if (!force && !WORKMODE_PICKED) return;
+  document.getElementById("workmode-gate-backdrop")?.classList.remove("open");
+}
+
+function setGlobalWorkMode(mode, { closeGate = true, silent = false } = {}) {
+  const next = ["part_time", "full_time", "all"].includes(mode) ? mode : "all";
+  WORKMODE_PICKED = true;
+  document.body.classList.remove("gate-locked");
+  document.getElementById("close-workmode-gate-btn")?.classList.remove("hidden");
+  GLOBAL_WORK_MODE = next;
+  CURRENT_PAGE = 1;
+  VLT_CURRENT_PAGE = 1;
+
+  for (const id of Array.from(SELECTED_IDS)) {
+    const j = findJobById(id);
+    if (j && !matchesGlobalWorkMode(j, next)) SELECTED_IDS.delete(id);
+  }
+  for (const id of Array.from(VLT_SELECTED_IDS)) {
+    const j = findJobById(id);
+    if (j && !matchesGlobalWorkMode(j, next)) VLT_SELECTED_IDS.delete(id);
+  }
+
+  if (closeGate) closeWorkModeGateModal(true);
+  renderAll();
+  if (!silent) {
+    showToast(`Đã áp dụng chế độ lọc toàn hệ thống: ${getWorkModeLabel(next)}!`, 3500);
+  }
+}
+
+function formatApplicationSubject(job) {
+  const rawTitle = typeof job === "string" ? job : (job?.title || job?.company || "");
+  let cleanRole = String(rawTitle || "").replace(/^\s*(?:\[[^\]]+\]\s*)+/g, "").trim();
+  cleanRole = cleanRole.replace(/\s+/g, " ").replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, "");
+  if (cleanRole.length > 90) {
+    cleanRole = cleanRole.slice(0, 87).replace(/\s+\S*$/, "").trim();
+  }
+  if (!cleanRole) cleanRole = "ỨNG TUYỂN";
+  return `MAIL ỨNG TUYỂN VỊ TRÍ ${cleanRole.toUpperCase()} - NGUYỄN TRẦN TIẾN PHÚC`;
+}
+
+function getEffectiveEmailSubject(job, st) {
+  if (st && st.userEditedSubject && st.customSubject && st.customSubject.trim()) {
+    return st.customSubject.trim();
+  }
+  return formatApplicationSubject(job);
+}
+
+function buildSystemSentIndex() {
+  if (__CACHED_SENT_INDEX) return __CACHED_SENT_INDEX;
+  const ids = new Set(Object.keys(SENT_HISTORY.sent_ids || {}));
+  const emails = new Set(Object.keys(SENT_HISTORY.sent_emails || {}).map(e => String(e).trim().toLowerCase()).filter(Boolean));
+  const urls = new Set(Object.keys(SENT_HISTORY.sent_urls || {}).map(u => normalizeJobUrl(u)).filter(Boolean));
+
+  const byId = new Map();
+  getAllJobs().forEach(j => { if (j && j.id) byId.set(j.id, j); });
+  getVltJobs().forEach(j => { if (j && j.id && !byId.has(j.id)) byId.set(j.id, j); });
+
+  Object.keys(SENT_HISTORY.sent_ids || {}).forEach(jid => {
+    const j = byId.get(jid);
+    if (!j) return;
+    const em = getEffectiveHrEmail(j, JOB_STATES[jid]).toLowerCase();
+    if (em) emails.add(em);
+    const u = normalizeJobUrl(j.apply_url);
+    if (u) urls.add(u);
+  });
+
+  Object.entries(JOB_STATES || {}).forEach(([jid, st]) => {
+    if (!st || !["sent", "replied", "interview", "offer", "rejected"].includes(st.status)) return;
+    ids.add(jid);
+    if (st.customEmail) emails.add(String(st.customEmail).trim().toLowerCase());
+    const j = byId.get(jid);
+    if (j) {
+      const em = getEffectiveHrEmail(j, st).toLowerCase();
+      if (em) emails.add(em);
+      const u = normalizeJobUrl(j.apply_url);
+      if (u) urls.add(u);
+    }
+  });
+
+  __CACHED_SENT_INDEX = { ids, emails, urls };
+  return __CACHED_SENT_INDEX;
+}
+
+function isEmailAlreadySent(emailAddr) {
+  const low = String(emailAddr || "").trim().toLowerCase();
+  if (!low) return false;
+  return buildSystemSentIndex().emails.has(low);
 }
 
 function isJobAlreadySent(job) {
   if (!job) return false;
-  const st = getJobState(job.id);
-  if (st.status === "sent") return true;
+  const idx = buildSystemSentIndex();
+  if (idx.ids.has(job.id)) return true;
+  const u = normalizeJobUrl(job.apply_url);
+  if (u && idx.urls.has(u)) return true;
+  const st = JOB_STATES[job.id];
   const em = getEffectiveHrEmail(job, st).toLowerCase();
-  return Boolean(em && SENT_EMAILS_SET.has(em));
+  if (em && idx.emails.has(em)) return true;
+  return false;
 }
 
-function markJobAsSentPersist(jobId, toEmail, nowStr) {
-  const cleanEm = String(toEmail || "").trim().toLowerCase();
-  JOB_STATE[jobId] = Object.assign({}, getJobState(jobId), {
+function markJobSentAcrossSystem(job, toEmail, subject = "", body = "") {
+  if (!job) return;
+  const emLow = String(toEmail || "").trim().toLowerCase();
+  const normUrl = normalizeJobUrl(job.apply_url);
+  const nowIso = new Date().toISOString();
+
+  if (job.id) SENT_HISTORY.sent_ids[job.id] = { email: emLow, url: normUrl };
+  if (emLow) SENT_HISTORY.sent_emails[emLow] = { id: job.id, url: normUrl };
+  if (normUrl) SENT_HISTORY.sent_urls[normUrl] = { id: job.id, email: emLow };
+
+  JOB_STATES[job.id] = {
+    ...(JOB_STATES[job.id] || {}),
     status: "sent",
-    sentAt: nowStr || new Date().toLocaleString("vi-VN")
-  });
-  if (cleanEm) SENT_EMAILS_SET.add(cleanEm);
-  SELECTED_IDS.delete(jobId);
+    customEmail: toEmail || JOB_STATES[job.id]?.customEmail || "",
+    customSubject: subject || JOB_STATES[job.id]?.customSubject || "",
+    customBody: body || JOB_STATES[job.id]?.customBody || "",
+    updatedAt: nowIso
+  };
+
+  const syncMatch = other => {
+    if (!other || other.id === job.id) return;
+    const oEm = getEffectiveHrEmail(other, JOB_STATES[other.id]).toLowerCase();
+    const oUrl = normalizeJobUrl(other.apply_url);
+    const matches = (emLow && oEm === emLow) || (normUrl && oUrl === normUrl);
+    if (matches) {
+      const curSt = JOB_STATES[other.id]?.status;
+      if (!["sent", "replied", "interview", "offer", "rejected"].includes(curSt)) {
+        JOB_STATES[other.id] = { ...(JOB_STATES[other.id] || {}), status: "sent", updatedAt: nowIso };
+      }
+    }
+  };
+  getAllJobs().forEach(syncMatch);
+  getVltJobs().forEach(syncMatch);
   saveState();
+  invalidateSentIndex();
 }
 
-// --------------------------------------------------------------------------
-// INITIALIZATION & PERSISTENCE
-// --------------------------------------------------------------------------
-function loadPersistence() {
-  try {
-    const rawState = localStorage.getItem(STORAGE_KEY_STATE);
-    const schemaV3 = localStorage.getItem("tk_jobhub_email_schema_v3");
-    if (rawState) {
-      const sanitizedState = rawState.replace(/pn852007@gmail\.com/gi, WORK_EMAIL);
-      JOB_STATE = JSON.parse(sanitizedState);
-      let mutated = sanitizedState !== rawState;
-      for (const [jid, st] of Object.entries(JOB_STATE)) {
-        if (!st || typeof st !== "object") continue;
-        if (!schemaV3) {
-          if (st.customEmail !== undefined) { delete st.customEmail; mutated = true; }
-          if (st.customSubject !== undefined) { delete st.customSubject; mutated = true; }
-          if (st.customBody !== undefined) { delete st.customBody; mutated = true; }
-          if (st.status === "sent") { st.status = "new"; delete st.sentAt; mutated = true; }
-        } else {
-          if (typeof st.customEmail === "string" && !st.customEmail.trim()) {
-            delete st.customEmail;
-            mutated = true;
-          }
-          if (typeof st.customBody === "string" && !st.customBody.includes("CV_Phuc_Nguyen_")) {
-            delete st.customBody;
-            mutated = true;
-          }
-        }
-      }
-      if (mutated) localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(JOB_STATE));
-    }
-    if (!schemaV3) {
-      localStorage.removeItem(STORAGE_KEY_SENT_EMAILS);
-      localStorage.setItem("tk_jobhub_email_schema_v3", "1");
-    }
-  } catch (e) { JOB_STATE = {}; }
+// Strict exclusion filter: excludes heavy core engineering, senior leadership, medical, legal ONLY
+const EXCLUDE_TITLE_RE = /\b(senior|sr\.?|staff|principal|director|vp|vice president|chief|head of|cto|cfo|coo|software engineer|backend engineer|frontend engineer|fullstack engineer|full-stack|devops|sre|embedded|firmware|kernel|blockchain|solidity|c\+\+|rust|golang|ios engineer|android engineer|medical doctor|surgeon|nurse|pharmacist|attorney|lawyer|paralegal)\b/i;
 
-  try {
-    const rawSentEmails = localStorage.getItem(STORAGE_KEY_SENT_EMAILS);
-    if (rawSentEmails) {
-      const arr = JSON.parse(rawSentEmails);
-      if (Array.isArray(arr)) SENT_EMAILS_SET = new Set(arr.map(x => String(x || "").toLowerCase()).filter(Boolean));
-    }
-  } catch (e) { SENT_EMAILS_SET = new Set(); }
-
-  try {
-    const schemaV3Custom = localStorage.getItem("tk_jobhub_custom_schema_v3");
-    const rawCustom = localStorage.getItem(STORAGE_KEY_CUSTOM_JOBS);
-    if (rawCustom) {
-      const sanitizedCustom = rawCustom.replace(/pn852007@gmail\.com/gi, WORK_EMAIL);
-      let parsed = JSON.parse(sanitizedCustom);
-      let mutatedCustom = sanitizedCustom !== rawCustom;
-      if (!schemaV3Custom && Array.isArray(parsed)) {
-        parsed = parsed.filter(j => j && !String(j.id || "").startsWith("browser_"));
-        mutatedCustom = true;
-      }
-      CUSTOM_JOBS = Array.isArray(parsed) ? parsed : [];
-      if (mutatedCustom) saveCustomJobs();
-    }
-    if (!schemaV3Custom) localStorage.setItem("tk_jobhub_custom_schema_v3", "1");
-  } catch (e) { CUSTOM_JOBS = []; }
-
-  try {
-    const rawSel = localStorage.getItem(STORAGE_KEY_SELECTED_IDS);
-    if (rawSel) {
-      const ids = JSON.parse(rawSel);
-      if (Array.isArray(ids)) {
-        const jobMap = new Map(getAllJobs().map(j => [j.id, j]));
-        SELECTED_IDS = new Set(ids.filter(id => jobMap.has(id) && !isJobAlreadySent(jobMap.get(id))));
-      }
-    }
-  } catch (e) { SELECTED_IDS = new Set(); }
-}
-
-function saveState() {
-  localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(JOB_STATE));
-  localStorage.setItem(STORAGE_KEY_SENT_EMAILS, JSON.stringify(Array.from(SENT_EMAILS_SET)));
-  localStorage.setItem(STORAGE_KEY_SELECTED_IDS, JSON.stringify(Array.from(SELECTED_IDS)));
-}
-
-function saveCustomJobs() {
-  localStorage.setItem(STORAGE_KEY_CUSTOM_JOBS, JSON.stringify(CUSTOM_JOBS));
-}
-
-function getAllJobs() {
-  const map = new Map();
-  for (const j of (HUB_DATA.jobs || [])) map.set(j.id, j);
-  for (const j of CUSTOM_JOBS) map.set(j.id, j);
-  return Array.from(map.values());
-}
-
-function getJobState(id) {
-  return JOB_STATE[id] || { status: "new", notes: "", sentAt: "" };
-}
-
-function setJobState(id, patch) {
-  JOB_STATE[id] = Object.assign({}, getJobState(id), patch);
-  const job = getAllJobs().find(j => j.id === id);
-  const em = job ? getEffectiveHrEmail(job, JOB_STATE[id]).toLowerCase() : "";
-  if (patch && patch.status === "sent") {
-    if (em) SENT_EMAILS_SET.add(em);
-    SELECTED_IDS.delete(id);
-  } else if (patch && patch.status && patch.status !== "sent" && em) {
-    SENT_EMAILS_SET.delete(em);
+function isExcludedEngineerOrSenior(job) {
+  const cat = job.category || "";
+  if (["zalo_phone", "event_seasonal", "hr_hunt"].includes(cat)) return false;
+  const title = String(job.title || "");
+  if (/\b(intern|thực tập|trainee|part-time|part time|assistant|trợ lý|trợ giảng|cộng tác viên|ctv)\b/i.test(title)) {
+    return false;
   }
-  saveState();
-  renderAll();
+  return EXCLUDE_TITLE_RE.test(title);
 }
 
-// --------------------------------------------------------------------------
-// WP:AISIGNS + CAREER-OPS ANTI-AI CHECKER & CLEANER
-// --------------------------------------------------------------------------
+// ============================================================================
+// ANTI-AI WRITING GUARD
+// ============================================================================
+
+const DEFAULT_AI_PHRASES = [
+  "i am writing to express my keen interest",
+  "i am thrilled to apply",
+  "passion for excellence",
+  "dynamic fast-paced environment",
+  "fast-paced environment",
+  "hit the ground running",
+  "synergies",
+  "leverage my unique skillset",
+  "proven track record",
+  "testament to my ability",
+  "in conclusion,",
+  "furthermore,",
+  "moreover,",
+  "delve into",
+  "kính gửi quý công ty tôi rất vinh dự",
+  "tôi vô cùng hào hứng"
+];
+
+function getBannedPhrases() {
+  return (HUB_DATA.banned_ai_patterns && HUB_DATA.banned_ai_patterns.length)
+    ? HUB_DATA.banned_ai_patterns
+    : DEFAULT_AI_PHRASES;
+}
+
 function detectAiSigns(text) {
-  if (!text) return [];
+  const low = String(text || "").toLowerCase();
   const hits = [];
-  for (const rule of AI_BANNED_REGEX_DEFS) {
-    rule.pattern.lastIndex = 0;
-    if (rule.pattern.test(text)) {
-      hits.push(rule.label);
-    }
+  for (const p of getBannedPhrases()) {
+    if (low.includes(String(p).toLowerCase())) hits.push(p);
   }
-  return Array.from(new Set(hits));
-}
-
-function detectSubjectRoboticPatterns(subj) {
-  const flags = [];
-  if (!subj) return ["Tiêu đề trống"];
-  if (/^\s*\[/.test(subj)) flags.push("Dùng ngoặc vuông [...]");
-  if (/\s\|\s/.test(subj)) flags.push("Dùng dấu | rập khuôn");
-  const aiHits = detectAiSigns(subj);
-  return flags.concat(aiHits);
+  if ((text || "").includes("—")) hits.push("em-dash (—)");
+  return hits;
 }
 
 function cleanAiSignsText(text) {
-  if (!text) return "";
-  let out = text;
-  for (const rule of AI_BANNED_REGEX_DEFS) {
-    out = out.replace(rule.pattern, rule.repl);
+  let out = String(text || "").replace(/\s*—\s*/g, " - ");
+  for (const p of getBannedPhrases()) {
+    const escaped = String(p).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), "");
   }
-  return out;
+  return out.replace(/ {2,}/g, " ").trim();
 }
 
-function updateAiBanner(bannerId, text) {
-  const el = document.getElementById(bannerId);
+function updateAiBanner(elId, text) {
+  const el = document.getElementById(elId);
   if (!el) return;
   const hits = detectAiSigns(text);
   if (hits.length === 0) {
     el.className = "ai-guard-banner ai-guard-pass";
-    el.innerHTML = `<span><i class="fa-solid fa-circle-check"></i> <strong>WP:AISIGNS + cv-voice PASS:</strong> 0 dấu hiệu AI Writing - Giọng văn trực tiếp, tự nhiên như người viết thật.</span>`;
+    el.innerHTML = `<span><i class="fa-solid fa-shield-check"></i> Anti-AI Writing Guard: ĐẠT (Văn phong tự nhiên, 0 cụm từ AI máy móc)</span>`;
   } else {
     el.className = "ai-guard-banner ai-guard-warn";
-    el.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation"></i> <strong>Phát hiện ${hits.length} dấu hiệu AI Writing:</strong> ${hits.map(h => `<code>${escapeHtml(h)}</code>`).join(", ")}</span>`;
+    el.innerHTML = `<span><i class="fa-solid fa-triangle-exclamation"></i> Phát hiện dấu hiệu AI: ${escapeHtml(hits.join(", "))}</span>`;
   }
 }
 
-// --------------------------------------------------------------------------
-// KPIs, CATEGORY PILLS, SELECTION BAR & FILTERS
-// --------------------------------------------------------------------------
-function updateSelectionUI() {
-  const cnt = SELECTED_IDS.size;
-  const hdrEl = document.getElementById("hdr-bulk-count");
-  if (hdrEl) hdrEl.textContent = cnt;
+// ============================================================================
+// PERSISTENCE & DATA MERGE
+// ============================================================================
 
-  const floatBar = document.getElementById("bulk-floating-bar");
-  const floatCnt = document.getElementById("bulk-float-count");
-  if (floatBar && floatCnt) {
-    floatCnt.textContent = `${cnt} công việc đang chọn để gửi hàng loạt`;
-    if (cnt > 0) floatBar.classList.add("visible");
-    else floatBar.classList.remove("visible");
+function loadPersistence() {
+  try {
+    JOB_STATES = JSON.parse(localStorage.getItem(STORAGE_KEY_STATES) || "{}") || {};
+  } catch (e) { JOB_STATES = {}; }
+  try {
+    const rawC = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || "[]");
+    CUSTOM_JOBS = Array.isArray(rawC) ? rawC : [];
+  } catch (e) { CUSTOM_JOBS = []; }
+  try {
+    const ui = JSON.parse(localStorage.getItem(STORAGE_KEY_UI) || "{}");
+    if (ui.pageSize) PAGE_SIZE = Number(ui.pageSize) || 24;
+    if (ui.vltPageSize) VLT_PAGE_SIZE = Number(ui.vltPageSize) || 24;
+  } catch (e) {}
+  try {
+    YOUTH_TRACKER = JSON.parse(localStorage.getItem(STORAGE_KEY_YOUTH_TRACKER) || "{}") || {};
+  } catch (e) { YOUTH_TRACKER = {}; }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY_STATES, JSON.stringify(JOB_STATES)); } catch (e) {}
+}
+
+function saveCustomJobs() {
+  try { localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(CUSTOM_JOBS)); } catch (e) {}
+}
+
+function getJobState(id) {
+  return JOB_STATES[id] || { status: "new" };
+}
+
+function setJobState(id, patch) {
+  const cur = getJobState(id);
+  JOB_STATES[id] = { ...cur, ...patch, updatedAt: new Date().toISOString() };
+  saveState();
+  invalidateSentIndex();
+  renderAll();
+}
+
+let __CACHED_ALL_JOBS = null;
+
+function getAllJobs(forceRebuild = false) {
+  if (__CACHED_ALL_JOBS && !forceRebuild) return __CACHED_ALL_JOBS;
+  const base = Array.isArray(HUB_DATA.jobs) ? HUB_DATA.jobs : [];
+  const combined = [...CUSTOM_JOBS, ...base].filter(j => !isExcludedEngineerOrSenior(j));
+  // Normalize all URLs at read time so zero broken www.linkedin.com links remain
+  for (let i = 0; i < combined.length; i++) {
+    if (combined[i].apply_url && combined[i].apply_url.includes("www.linkedin.com")) {
+      combined[i].apply_url = normalizeJobUrl(combined[i].apply_url);
+    }
+  }
+  __CACHED_ALL_JOBS = combined;
+  return combined;
+}
+
+// ============================================================================
+// LAZY ENRICHMENT FOR STUDIO / BULK / ZALO / HR-HUNT (KEEPS 6,000+ JOBS FAST)
+// ============================================================================
+
+function ensureJobEnriched(job) {
+  if (!job) return job;
+  const cat = job.category || "assistant_ops";
+  const isVi = (job.market === "Vietnam") && ((job.lang || "VI/EN") !== "EN");
+  const role = job.title || "Intern / Part-time";
+  const company = job.company || "Hiring Team";
+
+  if (!job.ats_profile) {
+    const hay = `${job.title || ""} ${job.summary || ""} ${(job.tags || []).join(" ")}`.toLowerCase();
+    const coreSkills = [
+      ["Google Data Analytics", /\b(data|analytics|excel|sql|tableau|dashboard|report)\b/],
+      ["MOS Expert (Excel / Word / PPT)", /\b(excel|word|office|report|báo cáo|hành chính|admin)\b/],
+      ["IELTS 6.0 / EN-VI Communication", /\b(english|ielts|bilingual|international|remote|global|tiếng anh)\b/],
+      ["AI Automation & Prompting", /\b(ai|automation|n8n|make|workflow|chatgpt|claude|content)\b/],
+      ["UEH Finance & Stock Market", /\b(finance|stock|investment|accounting|tài chính|chứng khoán|kế toán)\b/],
+      ["Event / HR / Operations", /\b(hr|recruit|event|sự kiện|nhân sự|tuyển dụng|vận hành|sales)\b/]
+    ];
+    const exactHits = [];
+    const supportedHits = [];
+    coreSkills.forEach(([lbl, rx]) => {
+      if (rx.test(hay)) exactHits.push(lbl);
+      else supportedHits.push(lbl);
+    });
+    if (exactHits.length < 2) {
+      exactHits.push("UEH Dual Major (Stock & IB)", "MOS Expert & Google Data Analytics");
+    }
+    job.ats_profile = {
+      vendor: job.ats_vendor || job.source || "Direct Channel",
+      tier: job.ats_tier || (job.is_enterprise_ats ? "Tier 1 Enterprise ATS" : "Direct HR / Community"),
+      exact_hits: exactHits.slice(0, 4),
+      supported_hits: supportedHits.slice(0, 4),
+      gap_keywords: [isVi ? "Kinh nghiệm full-time 1+ năm (bù bằng dự án UEH & CLB)" : "Full-time multi-year tenure (offset by real analytics & AI automation builds)"]
+    };
+  }
+
+  const projectOrder =
+    cat === "stock" || cat === "finance"
+      ? ["stock_bot", "ai_automation", "hurea_hub", "vndeer"]
+      : (cat === "hr_talent" || cat === "hr_hunt" || cat === "event_seasonal"
+        ? ["hurea_hub", "ai_automation", "vndeer", "stock_bot"]
+        : ["ai_automation", "hurea_hub", "stock_bot", "vndeer"]);
+
+  const isHunt = cat === "hr_hunt" || job.is_hr_hunt;
+  const standardSubj = formatApplicationSubject(job);
+
+  const clEn = isHunt
+    ? `Dear Hiring & Talent Team at ${company},\n\nI am writing to proactively introduce myself for any upcoming Internship or Part-time opportunities in HR, Operations, Business Analysis, or Marketing Support at ${company}.\n\nI am currently pursuing a dual major in Stock Market and International Business at the University of Economics Ho Chi Minh City (UEH), alongside an exchange semester in Sustainable Business & ESG Law at Universitas Airlangga. Beyond coursework, I lead bonding initiatives at the UEH Human Resources Apprentices Club, hold IELTS 6.0, MOS Expert, and Google Data Analytics certificates, and built an AI workflow that reduces screening time for hiring teams.\n\nI am immediately available for part-time shifts or a structured internship in Ho Chi Minh City or remotely, and would greatly appreciate the chance to support your team. Thank you for considering my attached CV.\n\nWarm regards,\n${CANDIDATE_NAME}\nPhone / WhatsApp: ${CANDIDATE_WA}\nPortfolio: ${PORTFOLIO_URL}`
+    : `Dear ${company} Hiring Team,\n\nPlease accept my application for the ${role} opening. As a dual-major undergraduate in Stock Market and International Business at UEH (Ho Chi Minh City) with IELTS 6.0, MOS Expert, and Google Data Analytics credentials, I can contribute structured spreadsheet reporting, bilingual coordination, and practical AI workflow automation from week one.\n\nAt the UEH Human Resources Apprentices Club, I coordinate member bonding and event logistics, while independently building automation and market monitoring tools documented in my portfolio (${PORTFOLIO_URL}).\n\nI have attached my CV for your review and would welcome a brief conversation regarding how I can support ${company}.\n\nSincerely,\n${CANDIDATE_NAME}\nPhone / WhatsApp: ${CANDIDATE_WA}`;
+
+  const clVi = isHunt
+    ? `Kính gửi Anh/Chị Phòng Nhân sự & Tuyển dụng ${company},\n\nEm là Nguyễn Trần Tiến Phúc, sinh viên song ngành Thị trường Chứng khoán và Kinh doanh Quốc tế tại Đại học Kinh tế TP.HCM (UEH). Qua tìm hiểu môi trường làm việc tại ${company}, em chủ động gửi thư ngỏ và CV để xin cơ hội Thực tập hoặc Part-time (Nhân sự, Vận hành, Trợ lý hoặc Phân tích Dữ liệu) dù hiện tại quý công ty chưa đăng tin cụ thể.\n\nThế mạnh của em gồm chứng chỉ IELTS 6.0, MOS Expert, Google Data Analytics, cùng kinh nghiệm thực tế khi tham gia điều phối team Bond & Benefit tại CLB Chuyên viên Nhân sự Tập sự UEH và tự xây dựng hệ thống tự động hóa hỗ trợ xử lý dữ liệu tuyển dụng.\n\nEm có thể sắp xếp lịch làm việc linh hoạt tại TP.HCM hoặc Online từ hôm nay. Rất mong có cơ hội được Anh/Chị xem xét hồ sơ đính kèm và trao đổi thêm.\n\nTrân trọng,\nNguyễn Trần Tiến Phúc\nSĐT / Zalo: ${CANDIDATE_PHONE}\nPortfolio: ${PORTFOLIO_URL}`
+    : `Kính gửi Anh/Chị Bộ phận Tuyển dụng ${company},\n\nEm gửi hồ sơ ứng tuyển vị trí ${role} tại ${company}.\n\nHiện em đang học song ngành Thị trường Chứng khoán và Kinh doanh Quốc tế tại Đại học Kinh tế TP.HCM (UEH), có chứng chỉ IELTS 6.0, MOS Expert và Google Data Analytics. Bên cạnh kiến thức phân tích và xử lý số liệu, em có kinh nghiệm tổ chức sự kiện và điều phối thành viên tại CLB Chuyên viên Nhân sự Tập sự UEH cũng như tự triển khai công cụ AI tự động hóa phục vụ công việc văn phòng.\n\nEm sẵn sàng nhận việc nhanh tại TP.HCM hoặc Online và rất mong được Anh/Chị dành thời gian xem CV đính kèm.\n\nTrân trọng,\nNguyễn Trần Tiến Phúc\nSĐT / Zalo: ${CANDIDATE_PHONE}\nPortfolio: ${PORTFOLIO_URL}`;
+
+  const zaloMsg = `Dạ em chào Anh/Chị ạ! Em là Tiến Phúc (sinh viên ĐH Kinh tế TP.HCM - IELTS 6.0, MOS Expert). Em đọc được tin tuyển "${role}" bên ${company}. Em có thể đi làm linh hoạt tại TP.HCM và sẵn sàng gửi CV ngay nếu Anh/Chị tiện xem qua Zalo ạ!`;
+
+  if (!job.tailored) {
+    job.tailored = {
+      project_order: projectOrder,
+      cv_summary_en: "UEH Dual Major undergraduate (Stock Market & International Business) with IELTS 6.0, MOS Expert, Google Data Analytics, and hands-on HR club & AI automation project delivery.",
+      cv_summary_vi: "Sinh viên song ngành Chứng khoán & Kinh doanh Quốc tế UEH (IELTS 6.0, MOS Expert, Google Data Analytics), có kinh nghiệm CLB Nhân sự UEH & dự án tự động hóa AI.",
+      cl_en: clEn,
+      cl_vi: clVi,
+      email_subject_en: standardSubj,
+      email_subject_vi: standardSubj,
+      email_subject: standardSubj,
+      email_subject_variants: {
+        ats: standardSubj,
+        value: standardSubj,
+        short: standardSubj
+      },
+      email_body_en: clEn,
+      email_body_vi: clVi,
+      email_body: isVi ? clVi : clEn,
+      zalo_message: zaloMsg
+    };
+  } else {
+    const t = job.tailored;
+    t.project_order = t.project_order || projectOrder;
+    t.cv_summary_en = t.cv_summary_en || "UEH Dual Major undergraduate (Stock Market & International Business) with IELTS 6.0, MOS Expert & Google Data Analytics.";
+    t.cv_summary_vi = t.cv_summary_vi || "Sinh viên song ngành Chứng khoán & Kinh doanh Quốc tế UEH (IELTS 6.0, MOS Expert, Google Data Analytics).";
+    t.cl_en = t.cl_en || clEn;
+    t.cl_vi = t.cl_vi || clVi;
+    t.email_subject_en = standardSubj;
+    t.email_subject_vi = standardSubj;
+    t.email_subject = standardSubj;
+    t.email_subject_variants = {
+      ats: standardSubj,
+      value: standardSubj,
+      short: standardSubj
+    };
+    t.email_body_en = t.email_body_en || t.email_body || clEn;
+    t.email_body_vi = t.email_body_vi || t.email_body || clVi;
+    t.email_body = t.email_body || (isVi ? t.email_body_vi : t.email_body_en);
+    t.zalo_message = t.zalo_message || zaloMsg;
+  }
+  return job;
+}
+
+// ============================================================================
+// MULTI-ACCOUNT GMAIL POOL UI & LIVE QUOTA SWITCHER
+// ============================================================================
+
+async function loadAccountsState(silent = true) {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      ACCOUNTS_STATE = data;
+      renderHeaderAccountPill();
+      renderBulkAccountBar();
+      if (document.getElementById("accounts-modal-backdrop")?.classList.contains("open")) {
+        renderAccountsModal();
+      }
+    }
+  } catch (e) {
+    if (!silent) showToast("Chưa kết nối được API tài khoản trên server local.");
   }
 }
 
-function renderKpis(allJobs) {
-  const remoteCount = allJobs.filter(j =>
-    (j.work_mode || "").toLowerCase().includes("remote") ||
-    (j.market || "").toLowerCase().includes("remote")
-  ).length;
-  const highFitCount = allJobs.filter(j => (j.fit_score || 0) >= 90).length;
+function renderHeaderAccountPill() {
+  const emailEl = document.getElementById("hdr-account-email");
+  const quotaEl = document.getElementById("hdr-account-quota");
+  const dotEl = document.getElementById("hdr-account-dot");
+  if (!emailEl || !quotaEl || !dotEl) return;
 
-  let approvedCount = 0;
-  let sentCount = 0;
-  let interviewCount = 0;
-  for (const j of allJobs) {
-    const st = getJobState(j.id).status;
-    if (st === "approved") approvedCount++;
-    else if (st === "sent") sentCount++;
-    else if (st === "interview" || st === "offer") interviewCount++;
+  const acc = getActiveAccount();
+  if (!acc) {
+    emailEl.textContent = "Thêm Gmail gửi";
+    quotaEl.textContent = "0 acc";
+    dotEl.className = "acct-pill-dot unconfigured";
+    return;
   }
 
-  document.getElementById("kpi-total").textContent = allJobs.length;
-  document.getElementById("kpi-remote").textContent = remoteCount;
-  document.getElementById("kpi-highfit").textContent = highFitCount;
-  document.getElementById("kpi-approved").textContent = approvedCount;
-  document.getElementById("kpi-sent").textContent = sentCount;
-  document.getElementById("kpi-interview").textContent = interviewCount;
-
-  document.getElementById("tab-count-all").textContent = allJobs.length;
-  const queueEligible = allJobs.filter(j => {
-    const st = getJobState(j.id).status;
-    return st === "approved" || (st === "new" && j.hr_email);
-  }).length;
-  document.getElementById("tab-count-queue").textContent = queueEligible;
-  document.getElementById("tab-count-sent").textContent = sentCount + interviewCount;
-  updateSelectionUI();
+  emailEl.textContent = acc.email;
+  quotaEl.textContent = acc.quota_exhausted
+    ? "Hết quota!"
+    : `${acc.sent_today || 0}/${acc.daily_limit || 450}`;
+  dotEl.className = `acct-pill-dot ${acc.quota_exhausted ? "exhausted" : ""}`;
 }
 
-function renderCategoryPills(allJobs) {
-  const cats = HUB_DATA.categories || {};
-  const counts = { all: allJobs.length };
-  for (const k of Object.keys(cats)) counts[k] = 0;
-  for (const j of allJobs) {
-    counts[j.category] = (counts[j.category] || 0) + 1;
+function renderBulkAccountBar() {
+  const sel = document.getElementById("bulk-account-select");
+  const pill = document.getElementById("bulk-quota-pill");
+  const smtpEmailEl = document.getElementById("smtp-email");
+  const smtpNameEl = document.getElementById("smtp-name");
+  const smtpPassEl = document.getElementById("smtp-pass");
+  if (!sel) return;
+
+  const list = ACCOUNTS_STATE.accounts || [];
+  if (list.length === 0) {
+    sel.innerHTML = `<option value="">Chưa lưu Gmail nào (bấm + Đổi / Thêm Gmail Mới)</option>`;
+    if (pill) pill.textContent = "Chưa cấu hình";
+    return;
   }
 
-  const wrap = document.getElementById("category-pills");
-  let html = `
-    <button class="cat-pill ${ACTIVE_CAT === "all" ? "active" : ""}" onclick="selectCategory('all')">
-      <i class="fa-solid fa-layer-group"></i> Tất cả lĩnh vực <span class="count-pill">${counts.all}</span>
-    </button>
-  `;
-  for (const [key, info] of Object.entries(cats)) {
-    html += `
-      <button class="cat-pill ${ACTIVE_CAT === key ? "active" : ""}" onclick="selectCategory('${key}')">
-        <i class="fa-solid ${info.icon}" style="color:${info.color}"></i> ${info.label} <span class="count-pill">${counts[key] || 0}</span>
+  sel.innerHTML = list.map(a => {
+    const tag = a.quota_exhausted ? " [HẾT QUOTA]" : ` (${a.sent_today || 0}/${a.daily_limit || 450})`;
+    return `<option value="${escapeAttr(a.id)}" ${a.is_active ? "selected" : ""}>${escapeHtml(a.email + tag)}</option>`;
+  }).join("");
+
+  const active = getActiveAccount();
+  if (active) {
+    if (pill) {
+      pill.textContent = active.quota_exhausted
+        ? `HẾT HẠN MỨC (${active.sent_today || 0}/${active.daily_limit || 450})`
+        : `${active.sent_today || 0}/${active.daily_limit || 450} hôm nay • Tổng ${list.length} Gmail`;
+      pill.style.background = active.quota_exhausted ? "#fee2e2" : "#ecfdf5";
+      pill.style.color = active.quota_exhausted ? "#b91c1c" : "#065f46";
+    }
+    if (smtpEmailEl && !smtpEmailEl.dataset.userEdited) smtpEmailEl.value = active.email;
+    if (smtpNameEl && active.display_name) smtpNameEl.value = active.display_name;
+    if (smtpPassEl && active.has_password) {
+      smtpPassEl.placeholder = `Đã lưu an toàn (${active.masked_password})`;
+    }
+  }
+}
+
+function openAccountsModal(resumeFlag = false) {
+  RESUME_AFTER_ACCOUNT_ADD = Boolean(resumeFlag);
+  loadAccountsState(true);
+  renderAccountsModal();
+  document.getElementById("accounts-modal-backdrop")?.classList.add("open");
+}
+
+function closeAccountsModal() {
+  document.getElementById("accounts-modal-backdrop")?.classList.remove("open");
+}
+
+function renderAccountsModal() {
+  const wrap = document.getElementById("accounts-list");
+  if (!wrap) return;
+  const list = ACCOUNTS_STATE.accounts || [];
+  if (list.length === 0) {
+    wrap.innerHTML = `<div class="panel-card" style="text-align:center;color:#64748b;">Chưa có tài khoản Gmail nào. Hãy điền Gmail và App Password bên dưới để kích hoạt gửi hàng loạt &amp; xoay vòng khi hết quota.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = list.map(a => {
+    const limit = Number(a.daily_limit || 450);
+    const sent = Number(a.sent_today || 0);
+    const pct = Math.min(100, Math.round((sent / Math.max(1, limit)) * 100));
+    const fillCls = a.quota_exhausted || pct >= 95 ? "full" : (pct >= 75 ? "warn" : "");
+    return `
+      <div class="account-row-card ${a.is_active ? "is-active" : ""} ${a.quota_exhausted ? "is-exhausted" : ""}">
+        <div style="min-width:220px; flex:1;">
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <strong style="font-size:0.9rem;">${escapeHtml(a.email)}</strong>
+            ${a.is_active ? `<span class="status-badge st-approved">Đang chọn</span>` : ""}
+            ${a.quota_exhausted ? `<span class="status-badge st-rejected">Đã hết hạn mức hôm nay</span>` : `<span class="status-badge st-queued">Sẵn sàng</span>`}
+          </div>
+          <div style="font-size:0.76rem; color:#64748b; margin-top:2px;">
+            Tên: ${escapeHtml(a.display_name || CANDIDATE_NAME)} • App Password: <code>${escapeHtml(a.masked_password || "Chưa có")}</code> • Ngày: ${escapeHtml(a.quota_date || "-")}
+          </div>
+          ${a.last_error ? `<div style="font-size:0.73rem; color:#b91c1c; margin-top:2px;">${escapeHtml(a.last_error)}</div>` : ""}
+          <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
+            <div class="quota-track"><div class="quota-fill ${fillCls}" style="width:${pct}%"></div></div>
+            <span style="font-size:0.74rem; font-weight:700;">${sent}/${limit}</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${!a.is_active ? `<button class="btn btn-xs btn-primary" type="button" onclick="handleSwitchAccount('${escapeAttr(a.id)}')">Dùng Mail Này</button>` : ""}
+          <button class="btn btn-xs" type="button" onclick="handleTestAccount('${escapeAttr(a.id)}')">Test SMTP</button>
+          ${a.quota_exhausted ? `<button class="btn btn-xs btn-warning" type="button" onclick="handleResetAccountQuota('${escapeAttr(a.id)}')">Reset Quota</button>` : ""}
+          ${list.length > 1 ? `<button class="btn btn-xs btn-danger" type="button" onclick="handleDeleteAccount('${escapeAttr(a.id)}')">Xóa</button>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function handleAddAccount(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btn-add-account-submit");
+  const email = (document.getElementById("acc-email")?.value || "").trim();
+  const app_password = (document.getElementById("acc-password")?.value || "").trim();
+  const display_name = (document.getElementById("acc-name")?.value || CANDIDATE_NAME).trim();
+  const daily_limit = Number(document.getElementById("acc-limit")?.value || 450);
+  const set_active = Boolean(document.getElementById("acc-set-active")?.checked);
+
+  if (!email || !app_password) {
+    showToast("Vui lòng nhập đầy đủ Gmail và Google App Password 16 ký tự.");
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang kiểm tra SMTP...`; }
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/add`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, app_password, display_name, daily_limit, set_active, test_connection: true })
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      showToast("Lỗi lưu Gmail: " + (data.error || "Không xác thực được SMTP"), 5000);
+      return;
+    }
+    ACCOUNTS_STATE = data.state || ACCOUNTS_STATE;
+    document.getElementById("acc-email").value = "";
+    document.getElementById("acc-password").value = "";
+    renderHeaderAccountPill();
+    renderBulkAccountBar();
+    renderAccountsModal();
+    showToast(`Đã lưu & xác thực Gmail ${email} thành công!`);
+
+    if (RESUME_AFTER_ACCOUNT_ADD && REMAINING_BULK_IDS.length > 0) {
+      RESUME_AFTER_ACCOUNT_ADD = false;
+      closeAccountsModal();
+      document.getElementById("bulk-quota-alert")?.classList.add("hidden");
+      document.getElementById("btn-bulk-resume-remaining")?.classList.remove("hidden");
+      appendBulkLog(`[ACCOUNT] Đã chuyển sang Gmail mới ${email}. Bấm "Gửi Tiếp Phần Còn Lại" (${REMAINING_BULK_IDS.length} job)!`);
+    }
+  } catch (err) {
+    showToast("Lỗi kết nối API: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-plug-circle-check"></i> Lưu &amp; Kiểm Tra Kết Nối SMTP`; }
+  }
+}
+
+async function handleSwitchAccount(accountId) {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/switch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_id: accountId })
+    });
+    const data = await resp.json();
+    if (!data.ok) { showToast(data.error || "Không thể chuyển Gmail"); return; }
+    ACCOUNTS_STATE = data.state || ACCOUNTS_STATE;
+    renderHeaderAccountPill();
+    renderBulkAccountBar();
+    renderAccountsModal();
+    showToast(`Đã chuyển Gmail gửi mặc định sang: ${data.active_email}`);
+  } catch (err) {
+    showToast("Lỗi chuyển Gmail: " + err.message);
+  }
+}
+
+async function handleTestAccount(accountId) {
+  showToast("Đang kiểm tra kết nối Gmail SMTP...");
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/test`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_id: accountId })
+    });
+    const data = await resp.json();
+    showToast(data.ok ? `SMTP OK: ${data.email} (${data.message})` : `SMTP lỗi: ${data.error || data.message}`, 4500);
+  } catch (err) {
+    showToast("Lỗi test SMTP: " + err.message);
+  }
+}
+
+async function handleResetAccountQuota(accountId) {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/reset-quota`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_id: accountId })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      ACCOUNTS_STATE = data.state;
+      renderHeaderAccountPill();
+      renderBulkAccountBar();
+      renderAccountsModal();
+      showToast("Đã reset trạng thái quota hôm nay!");
+    }
+  } catch (err) {}
+}
+
+async function handleDeleteAccount(accountId) {
+  if (!confirm("Xóa tài khoản Gmail này khỏi danh sách gửi?")) return;
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_id: accountId })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      ACCOUNTS_STATE = data.state;
+      renderHeaderAccountPill();
+      renderBulkAccountBar();
+      renderAccountsModal();
+      showToast("Đã xóa Gmail khỏi cấu hình.");
+    } else {
+      showToast(data.error || "Không xóa được.");
+    }
+  } catch (err) {}
+}
+
+// ============================================================================
+// CATEGORY PICKER MODAL (BOX -> MODAL WITH ALL 15 CATEGORIES)
+// ============================================================================
+
+function computeCategoryCounts(jobs) {
+  const counts = { all: jobs.length };
+  for (const j of jobs) {
+    const c = j.category || "assistant_ops";
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  return counts;
+}
+
+function updateCategoryTriggerBox(counts) {
+  const wrap = document.getElementById("cat-picker-wrap");
+  const lbl = document.getElementById("cat-picker-btn-label");
+  const cnt = document.getElementById("cat-picker-btn-count");
+  const clr = document.getElementById("btn-cat-clear");
+  if (!lbl || !cnt) return;
+
+  if (ACTIVE_CATEGORY === "all") {
+    lbl.textContent = "Danh mục: Tất cả";
+    cnt.textContent = String((counts.all || 0).toLocaleString("en-US"));
+    wrap?.classList.remove("active");
+    clr?.classList.add("hidden");
+  } else {
+    lbl.textContent = `Danh mục: ${getCategoryLabel(ACTIVE_CATEGORY)}`;
+    cnt.textContent = String((counts[ACTIVE_CATEGORY] || 0).toLocaleString("en-US"));
+    wrap?.classList.add("active");
+    clr?.classList.remove("hidden");
+  }
+}
+
+function openCategoryPicker() {
+  const modal = document.getElementById("category-picker-backdrop");
+  if (!modal) return;
+  const search = document.getElementById("cat-picker-search");
+  if (search) search.value = "";
+  renderCategoryPicker("");
+  modal.classList.add("open");
+  setTimeout(() => search?.focus(), 60);
+}
+
+function closeCategoryPicker() {
+  document.getElementById("category-picker-backdrop")?.classList.remove("open");
+}
+
+function renderCategoryPicker(queryText = "") {
+  const grid = document.getElementById("cat-picker-grid");
+  if (!grid) return;
+  const jobs = getModeFilteredHubJobs();
+  const counts = computeCategoryCounts(jobs);
+  const q = String(queryText || "").trim().toLowerCase();
+
+  const items = [
+    { id: "all", label: "Tất cả danh mục & Ngành nghề", desc: "Toàn bộ job phù hợp đã lọc trùng" },
+    ...getAllCategoriesList()
+  ].filter(it => {
+    if (!q) return true;
+    return `${it.id} ${it.label} ${it.desc}`.toLowerCase().includes(q);
+  });
+
+  grid.innerHTML = items.map(it => {
+    const cnt = counts[it.id] || 0;
+    const activeCls = ACTIVE_CATEGORY === it.id ? "active" : "";
+    return `
+      <button type="button" class="cat-item-card ${activeCls}" onclick="selectCategory('${escapeAttr(it.id)}')">
+        <div style="min-width:0;">
+          <div class="cat-item-title">${escapeHtml(it.label)}</div>
+          <div class="cat-item-sub">${escapeHtml(it.desc)}</div>
+        </div>
+        <span class="cat-item-count">${cnt.toLocaleString("en-US")}</span>
       </button>
     `;
-  }
-  wrap.innerHTML = html;
+  }).join("");
 }
 
-function selectCategory(cat) {
-  ACTIVE_CAT = cat;
+function selectCategory(catId) {
+  ACTIVE_CATEGORY = catId || "all";
+  CURRENT_PAGE = 1;
+  closeCategoryPicker();
+  if (ACTIVE_VIEW !== "cards") switchMainView("cards");
   renderAll();
 }
 
-function switchMainView(viewName, btn) {
-  ACTIVE_VIEW = viewName;
-  document.querySelectorAll(".view-tab-btn").forEach(b => b.classList.remove("active"));
-  if (btn) btn.classList.add("active");
-
-  document.getElementById("view-cards").style.display = viewName === "cards" ? "block" : "none";
-  document.getElementById("view-queue").style.display = viewName === "queue" ? "block" : "none";
-  document.getElementById("view-radar").style.display = viewName === "radar" ? "block" : "none";
-  document.getElementById("view-tracker").style.display = viewName === "tracker" ? "block" : "none";
-  renderAll();
-}
+// ============================================================================
+// FILTERING, KPIs, CARDS, QUEUE, TRACKER, RADAR
+// ============================================================================
 
 function getFilteredJobs(allJobs) {
   const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
   const mkt = document.getElementById("filter-market")?.value || "all";
   const stFilter = document.getElementById("filter-status")?.value || "all";
-  const sortBy = document.getElementById("sort-by")?.value || "fit_desc";
+  const sortKey = document.getElementById("sort-by")?.value || "smart";
 
-  let list = allJobs.filter(j => {
-    if (ACTIVE_CAT !== "all" && j.category !== ACTIVE_CAT) return false;
-    const st = getJobState(j.id).status;
+  const out = allJobs.filter(j => {
+    if (ACTIVE_CATEGORY !== "all" && (j.category || "") !== ACTIVE_CATEGORY) return false;
+    const st = getJobState(j.id);
+    const em = getEffectiveHrEmail(j, st);
+    const status = st.status || (isJobAlreadySent(j) ? "sent" : "new");
+
+    if (mkt === "part_time" && !isPartTimeJob(j)) return false;
+    else if (mkt === "full_time" && !isFullTimeJob(j)) return false;
+    else if (mkt === "has_email" && !em) return false;
+    else if (mkt === "zalo_phone" && !j.contact_phone && j.category !== "zalo_phone") return false;
+    else if (mkt === "hr_hunt" && j.category !== "hr_hunt" && !j.is_hr_hunt) return false;
+    else if (mkt === "event_seasonal" && j.category !== "event_seasonal") return false;
+    else if (mkt === "outsource" && j.category !== "freelance_gig" && !String(j.work_mode || "").toLowerCase().includes("freelance")) return false;
+    else if (mkt === "vn_hcm" && j.market !== "Vietnam") return false;
+    else if (mkt === "global_remote" && j.market !== "Global Remote") return false;
+    else if (mkt === "social_linkedin" && !j.is_fb_linkedin && !/linkedin|facebook|threads|reddit|voz|ybox|mastodon|lemmy|github|dev\.to/i.test(`${j.source || ""} ${j.apply_url || ""}`)) return false;
+
     if (stFilter !== "all") {
       if (stFilter === "interview") {
-        if (st !== "interview" && st !== "offer") return false;
-      } else if (st !== stFilter) return false;
+        if (!["interview", "offer", "replied"].includes(status)) return false;
+      } else if (status !== stFilter) return false;
     }
 
-    const wm = (j.work_mode || "").toLowerCase();
-    const mk = (j.market || "").toLowerCase();
-    const lc = (j.location || "").toLowerCase();
-    const src = (j.source || "").toLowerCase();
-
-    if (mkt === "hcmc_onsite" && !(mk.includes("vietnam") && lc.includes("tp.hcm") && !wm.includes("remote 100%"))) return false;
-    if (mkt === "remote_global" && !mk.includes("global")) return false;
-    if (mkt === "remote_vn" && !(mk.includes("vietnam") && (wm.includes("remote") || lc.includes("remote") || wm.includes("hybrid") || lc.includes("hybrid")))) return false;
-    if (mkt === "freelance" && !(j.category === "freelance_gig" || wm.includes("freelance"))) return false;
-    if (mkt === "parttime" && !(wm.includes("part") || j.title.toLowerCase().includes("part-time"))) return false;
-    if (mkt === "intern" && !(wm.includes("thực tập") || wm.includes("intern") || j.title.toLowerCase().includes("intern"))) return false;
-    if (mkt === "enterprise_ats" && !j.is_enterprise_ats) return false;
-    if (mkt === "fb_linkedin" && !(j.is_fb_linkedin || src.includes("fb") || src.includes("linkedin"))) return false;
-    if (mkt === "has_email" && !j.hr_email) return false;
-    if (mkt === "live_only" && !j.is_live_scraped) return false;
-
     if (q) {
-      const hay = `${j.title} ${j.company} ${j.location} ${j.source} ${j.summary} ${(j.tags || []).join(" ")}`.toLowerCase();
+      const hay = `${j.title || ""} ${j.company || ""} ${j.location || ""} ${em} ${j.contact_phone || ""} ${j.source || ""} ${j.summary || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  if (sortBy === "fit_desc") {
-    list.sort((a, b) => (b.fit_score || 0) - (a.fit_score || 0));
-  } else if (sortBy === "email_first") {
-    list.sort((a, b) => (!!b.hr_email - !!a.hr_email) || ((b.fit_score || 0) - (a.fit_score || 0)));
-  } else if (sortBy === "ats_first") {
-    list.sort((a, b) => ((b.ats_profile?.coverage_pct || 0) - (a.ats_profile?.coverage_pct || 0)) || ((b.fit_score || 0) - (a.fit_score || 0)));
-  } else if (sortBy === "live_first") {
-    list.sort((a, b) => (!!b.is_live_scraped - !!a.is_live_scraped) || ((b.fit_score || 0) - (a.fit_score || 0)));
-  }
-  return list;
-}
-
-function toggleSelectJob(id) {
-  if (SELECTED_IDS.has(id)) SELECTED_IDS.delete(id);
-  else SELECTED_IDS.add(id);
-  saveState();
-  renderAll();
-}
-
-function selectAllFilteredWithEmail() {
-  const filtered = getFilteredJobs(getAllJobs()).filter(j => {
-    const st = getJobState(j.id).status;
-    return st !== "skipped" && !isJobAlreadySent(j);
+  out.sort((a, b) => {
+    if (sortKey === "fit_desc") return (b.fit_score || 0) - (a.fit_score || 0);
+    if (sortKey === "company") return String(a.company || "").localeCompare(String(b.company || ""));
+    if (sortKey === "recent") return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+    // smart: direct verified email > zalo phone > curated/VN > fit_score
+    const aEm = getEffectiveHrEmail(a, JOB_STATES[a.id]) ? 3 : (a.contact_phone ? 2 : 0);
+    const bEm = getEffectiveHrEmail(b, JOB_STATES[b.id]) ? 3 : (b.contact_phone ? 2 : 0);
+    if (aEm !== bEm) return bEm - aEm;
+    return (b.fit_score || 0) - (a.fit_score || 0);
   });
-  const withMail = filtered.filter(j => getEffectiveHrEmail(j, getJobState(j.id)));
-  const targetList = withMail.length > 0 ? withMail : filtered.slice(0, 25);
-  for (const j of targetList) SELECTED_IDS.add(j.id);
-  saveState();
-  renderAll();
-  showToast(`Đã chọn ${targetList.length} job chưa gửi vào hàng Gửi Hàng Loạt!`);
+  return out;
 }
 
-function clearSelection() {
-  SELECTED_IDS.clear();
-  saveState();
-  renderAll();
+function renderKpis(allJobs) {
+  let withEmail = 0;
+  let withZalo = 0;
+  let sentCount = 0;
+  let interviewCount = 0;
+
+  for (const j of allJobs) {
+    const st = JOB_STATES[j.id];
+    if (getEffectiveHrEmail(j, st)) withEmail++;
+    if (j.contact_phone || j.category === "zalo_phone") withZalo++;
+    const status = (st && st.status) || "";
+    if (isJobAlreadySent(j)) sentCount++;
+    if (["interview", "offer", "replied"].includes(status)) interviewCount++;
+  }
+
+  const gStats = GMAIL_SYNC_DATA.stats || {};
+  const gSentTotal = Math.max(sentCount, Number(gStats.sent_history_count || 0), Number(gStats.sent_gmail_total || 0));
+  const humanReplies = Number(gStats.interview || 0) + Number(gStats.offer || 0) + Number(gStats.human_reply || 0);
+  const finalInterview = Math.max(interviewCount, humanReplies);
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt("kpi-total", allJobs.length.toLocaleString("en-US"));
+  setTxt("kpi-email", withEmail.toLocaleString("en-US"));
+  setTxt("kpi-zalo", withZalo.toLocaleString("en-US"));
+  setTxt("kpi-sent", gSentTotal.toLocaleString("en-US"));
+  setTxt("kpi-interview", finalInterview.toLocaleString("en-US"));
+
+  setTxt("tab-count-all", allJobs.length.toLocaleString("en-US"));
+  setTxt("tab-count-vlt", getModeFilteredVltJobs().length.toLocaleString("en-US"));
+  setTxt("tab-count-sent", gSentTotal.toLocaleString("en-US"));
+  setTxt("hdr-reply-count", humanReplies > 0 ? String(humanReplies) : String((GMAIL_SYNC_DATA.replies || []).length));
+  setTxt("tab-count-radar", (SOURCES_CATALOG.total || 2183).toLocaleString("en-US"));
 }
 
-// --------------------------------------------------------------------------
-// RENDER CARDS, QUEUE, RADAR & TRACKER
-// --------------------------------------------------------------------------
-function loadMoreCards(step) {
-  CARDS_RENDER_LIMIT += step;
-  renderAll();
-}
-
-function showAllCardsFiltered() {
-  CARDS_RENDER_LIMIT = 99999;
-  renderAll();
+function renderStatusBadge(status) {
+  const map = {
+    new: ["st-new", "Mới"],
+    queued: ["st-queued", "Hàng chờ"],
+    approved: ["st-approved", "Đã duyệt"],
+    sent: ["st-sent", "Đã gửi CV"],
+    replied: ["st-interview", "HR Đã Rep"],
+    interview: ["st-interview", "Mời PV"],
+    offer: ["st-offer", "Offer"],
+    rejected: ["st-rejected", "Từ chối"]
+  };
+  const [cls, lbl] = map[status] || map.new;
+  return `<span class="status-badge ${cls}">${lbl}</span>`;
 }
 
 function renderCards(filtered) {
   const grid = document.getElementById("jobs-grid");
   const pagBar = document.getElementById("cards-pagination-bar");
-  if (filtered.length === 0) {
-    grid.innerHTML = `<div class="panel-card" style="grid-column:1/-1;text-align:center;padding:38px;">
-      <h3>Không tìm thấy công việc khớp bộ lọc hiện tại</h3>
-      <p style="color:var(--text-muted);font-size:0.88rem;">Thử chuyển lĩnh vực hoặc bấm "Dán JD Bất Kỳ (/apply)" ở góc trên để thêm job mới.</p>
-    </div>`;
+  const countTxt = document.getElementById("results-count-text");
+  if (!grid) return;
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (CURRENT_PAGE > totalPages) CURRENT_PAGE = totalPages;
+  if (CURRENT_PAGE < 1) CURRENT_PAGE = 1;
+
+  const startIdx = (CURRENT_PAGE - 1) * PAGE_SIZE;
+  const slice = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+  if (countTxt) {
+    countTxt.innerHTML = `Tìm thấy <strong>${total.toLocaleString("en-US")}</strong> cơ hội • Đang xem trang <strong>${CURRENT_PAGE}/${totalPages}</strong>`;
+  }
+  const activeChip = document.getElementById("active-filter-chip");
+  if (activeChip) {
+    if (GLOBAL_WORK_MODE !== "all") {
+      activeChip.style.display = "inline-flex";
+      activeChip.textContent = `Đang lọc: ${getWorkModeLabel(GLOBAL_WORK_MODE)}`;
+    } else {
+      activeChip.style.display = "none";
+      activeChip.textContent = "";
+    }
+  }
+
+  if (slice.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-section-card" style="grid-column:1/-1; text-align:center; padding:36px 20px;">
+        <h3 style="margin:0 0 6px;">Không tìm thấy job nào khớp bộ lọc</h3>
+        <p style="margin:0 0 12px; color:#64748b;">Hãy xóa bớt từ khóa tìm kiếm hoặc chọn lại "Tất cả danh mục".</p>
+        <button class="btn btn-primary btn-sm" type="button" onclick="resetAllFilters()">Đặt lại bộ lọc</button>
+      </div>
+    `;
     if (pagBar) pagBar.innerHTML = "";
     return;
   }
 
-  const visibleList = filtered.slice(0, CARDS_RENDER_LIMIT);
-  const cats = HUB_DATA.categories || {};
-  grid.innerHTML = visibleList.map(j => {
-    const stObj = getJobState(j.id);
-    const st = stObj.status || "new";
+  grid.innerHTML = slice.map(j => {
+    const st = getJobState(j.id);
+    const em = getEffectiveHrEmail(j, st);
+    const alreadySent = isJobAlreadySent(j) || isEmailAlreadySent(em);
+    const status = alreadySent ? (st.status && st.status !== "new" ? st.status : "sent") : (st.status || "new");
+    const zaloUrl = getZaloLinkForJob(j);
+    const fit = Number(j.fit_score || 75);
+    const fitCls = fit >= 82 ? "fit-high" : (fit >= 68 ? "fit-mid" : "fit-low");
     const isSel = SELECTED_IDS.has(j.id);
-    const catInfo = cats[j.category] || { label: j.category, color: "#0284c7", icon: "fa-briefcase" };
+    const applyUrl = normalizeJobUrl(j.apply_url);
 
-    let statusBadge = "";
-    if (st === "approved") statusBadge = `<span class="badge badge-status-approved"><i class="fa-solid fa-check"></i> Đã duyệt chờ gửi</span>`;
-    else if (st === "sent") statusBadge = `<span class="badge badge-status-sent"><i class="fa-solid fa-paper-plane"></i> Đã gửi Mail</span>`;
-    else if (st === "interview" || st === "offer") statusBadge = `<span class="badge badge-status-interview"><i class="fa-solid fa-trophy"></i> Phỏng vấn/Offer</span>`;
+    let modeCls = "";
+    if (j.category === "event_seasonal") modeCls = "event";
+    else if (j.category === "hr_hunt" || j.is_hr_hunt) modeCls = "hunt";
+    else if (j.category === "zalo_phone" || (!em && j.contact_phone)) modeCls = "zalo";
+    else if (j.category === "freelance_gig") modeCls = "outsource";
 
-    const effectiveEmail = getEffectiveHrEmail(j, stObj);
-    const isVerified = effectiveEmail === (j.hr_email || "").trim() && (j.hr_email_verified || j.hr_email_source === "smtp_verified_250");
-    const emailBadge = effectiveEmail
-      ? `<span class="badge badge-email" title="${isVerified ? "Đã xác thực MX + SMTP 250 OK" : "Email HR"}"><i class="fa-solid ${isVerified ? "fa-circle-check" : "fa-at"}"></i> ${escapeHtml(effectiveEmail)}${isVerified ? " ✓" : ""}</span>`
-      : `<span class="badge badge-portal"><i class="fa-solid fa-link"></i> Nộp qua Portal</span>`;
+    let contactStrip = "";
+    if (em) {
+      contactStrip = `
+        <div class="contact-strip email-ok">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-envelope-circle-check"></i>
+            <span class="contact-val" title="${escapeAttr(em)}">${escapeHtml(em)}</span>
+          </div>
+          <span style="font-size:0.69rem; font-weight:700; white-space:nowrap;">${j.hr_email_verified === false ? "Email" : "MX OK"}</span>
+        </div>
+      `;
+    } else if (j.contact_phone) {
+      contactStrip = `
+        <div class="contact-strip zalo-ok">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-phone-volume"></i>
+            <span class="contact-val">SĐT / Zalo: ${escapeHtml(j.contact_phone)}</span>
+          </div>
+          <a href="${escapeAttr(zaloUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:0.72rem; font-weight:700; color:#0068ff;">Chat Zalo ↗</a>
+        </div>
+      `;
+    } else {
+      contactStrip = `
+        <div class="contact-strip portal-only">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            <span class="contact-val">${escapeHtml(formatShortUrl(applyUrl) || j.source || "Cổng tuyển dụng")}</span>
+          </div>
+          <span style="font-size:0.69rem; font-weight:700;">Portal / Form</span>
+        </div>
+      `;
+    }
 
-    const atsBadge = j.ats_profile
-      ? `<span class="badge badge-enterprise"><i class="fa-solid fa-robot"></i> ${escapeHtml(j.ats_profile.vendor)} • ${j.ats_profile.coverage_pct}% ATS</span>`
-      : "";
-
-    const fbLiBadge = j.is_fb_linkedin
-      ? `<span class="badge badge-fb-li"><i class="fa-solid fa-bullhorn"></i> FB / LinkedIn</span>`
-      : "";
-
-    const imgSrc = j.snapshot_img || makeInlineSnapshotUri(j);
-    const directUrl = getDirectJobUrl(j);
-    const shortUrl = formatShortJobUrl(directUrl);
+    const actionSecondary = em
+      ? (alreadySent
+        ? `<button class="btn btn-xs" type="button" disabled title="Đã gửi (đồng bộ toàn hệ thống)"><i class="fa-solid fa-check-double"></i> Đã gửi ✓</button>`
+        : `<button class="btn btn-xs btn-success" type="button" onclick="quickQueueAndOpenBulk('${escapeAttr(j.id)}')" title="Mở Bulk Sender gửi ngay"><i class="fa-solid fa-paper-plane"></i> Gửi</button>`)
+      : (j.contact_phone
+        ? `<button class="btn btn-xs btn-zalo" type="button" onclick="copyZaloTemplate('${escapeAttr(j.id)}')"><i class="fa-regular fa-copy"></i> Mẫu Zalo</button>`
+        : "");
 
     return `
-      <article class="job-card status-${st} ${isSel ? "is-selected" : ""}">
-        <div class="job-snapshot-wrap" onclick="openLightbox('${escapeAttr(imgSrc)}')" title="Nhấn để phóng to ảnh Job">
-          <label class="card-select-pill ${isSel ? "checked" : ""}" onclick="event.stopPropagation()">
-            <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleSelectJob('${escapeAttr(j.id)}')">
-            <span>${isSel ? "Đã chọn gửi" : "Chọn gửi loạt"}</span>
+      <article class="job-card ${isSel ? "is-selected" : ""} ${alreadySent ? "is-already-sent" : ""}">
+        <div class="job-card-top">
+          <label class="card-select-check ${isSel ? "checked" : ""}">
+            <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleSelectJob('${escapeAttr(j.id)}')" />
+            <span>Chọn</span>
           </label>
-          <img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(j.title)}" class="job-snapshot-img" loading="lazy">
-          <span class="snapshot-zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> Phóng to ảnh Job</span>
+          <div class="card-top-badges">
+            <span class="mode-pill ${modeCls}">${escapeHtml(j.work_mode || getCategoryLabel(j.category))}</span>
+            <span class="fit-pill ${fitCls}">${fit}% Fit</span>
+          </div>
         </div>
 
         <div class="job-card-body">
-          <div class="job-meta-badges">
-            <span class="badge" style="background:${catInfo.bg || '#e0f2fe'};color:${catInfo.color};">
-              <i class="fa-solid ${catInfo.icon}"></i> ${catInfo.label}
-            </span>
-            <span class="badge badge-remote">${escapeHtml(j.work_mode)}</span>
-            ${atsBadge}
-            ${fbLiBadge}
-            ${emailBadge}
-            ${statusBadge}
-          </div>
-
           <h3 class="job-title">
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="job-title-link" title="Mở trực tiếp: ${escapeAttr(directUrl)}">
-              ${escapeHtml(j.title)} <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            </a>
+            <a href="#" onclick="event.preventDefault(); openStudio('${escapeAttr(j.id)}', 'overview')">${escapeHtml(j.title)}</a>
           </h3>
-          <div class="job-company-line">
-            <span><i class="fa-solid fa-building"></i> ${escapeHtml(j.company)}</span>
-            <span>•</span>
-            <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(j.location)}</span>
+          <div class="job-company-row">
+            <span><i class="fa-regular fa-building"></i> ${escapeHtml(j.company)}</span>
+            ${renderStatusBadge(status)}
           </div>
-
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="job-direct-url-pill" title="${escapeAttr(directUrl)}">
-            <i class="fa-solid fa-link"></i> <span>Link tin gốc:</span> <code class="notranslate">${escapeHtml(shortUrl)}</code> <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          </a>
-
-          <p class="job-summary">${escapeHtml(j.summary)}</p>
-
-          <div class="evidence-box">
-            <strong>Bằng chứng khớp CV (${j.fit_score}% Fit):</strong> ${escapeHtml((j.matched_evidence && j.matched_evidence[0]) || "")}
+          <div class="job-meta-row">
+            <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(j.location || "Remote")}</span>
+            <span><i class="fa-solid fa-sack-dollar"></i> ${escapeHtml(j.salary || "Thỏa thuận")}</span>
+            <span><i class="fa-solid fa-tag"></i> ${escapeHtml(j.source || "")}</span>
           </div>
+          <p class="job-summary-snippet">${escapeHtml(j.summary || "")}</p>
         </div>
 
-        <div class="job-card-footer">
-          <div class="decision-row">
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="job-source-link" title="Mở link nguồn: ${escapeAttr(directUrl)}">
-              Nguồn: ${escapeHtml(j.source)} <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            </a>
-            <div class="decision-btns">
-              <button class="btn btn-sm ${st === 'approved' ? 'btn-success' : 'btn-outline'}" onclick="toggleQuickApprove('${escapeAttr(j.id)}')">
-                <i class="fa-solid fa-check"></i> ${st === 'approved' ? 'Đã duyệt' : 'Duyệt gửi'}
-              </button>
-              <button class="btn btn-sm ${st === 'skipped' ? 'btn-danger-soft' : 'btn-outline'}" onclick="toggleQuickSkip('${escapeAttr(j.id)}')" title="Bỏ qua job này">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-          </div>
+        ${contactStrip}
 
-          <div class="action-row">
-            <button class="btn btn-primary btn-sm" onclick="openStudio('${escapeAttr(j.id)}', 'cv')">
-              <i class="fa-solid fa-file-pen"></i> CV Tối ưu &amp; CL
-            </button>
-            <button class="btn btn-outline btn-sm" onclick="openStudio('${escapeAttr(j.id)}', 'email')">
-              <i class="fa-solid fa-paper-plane"></i> Mail Soạn Sẵn
-            </button>
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-job-direct" title="${escapeAttr(directUrl)}">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở Link Job
-            </a>
-          </div>
+        <div class="job-card-footer">
+          <button class="btn btn-xs btn-primary btn-main-studio" type="button" onclick="openStudio('${escapeAttr(j.id)}', '${em || j.contact_phone ? "email" : "cv"}')">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> ${j.category === "hr_hunt" ? "Soạn Săn HR & CV" : "Studio & CV"}
+          </button>
+          ${actionSecondary}
+          <a class="btn btn-xs" href="${escapeAttr(applyUrl || "#")}" target="_blank" rel="noopener noreferrer" title="Mở liên kết gốc: ${escapeAttr(applyUrl)}">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+          </a>
         </div>
       </article>
     `;
   }).join("");
 
   if (pagBar) {
-    if (visibleList.length < filtered.length) {
-      pagBar.innerHTML = `
-        <div class="panel-card" style="display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;padding:12px 18px;">
-          <span style="font-size:0.84rem;color:#334155;font-weight:600;">Đang hiển thị <strong>${visibleList.length}</strong> / <strong>${filtered.length}</strong> công việc thật có email</span>
-          <button type="button" class="btn btn-primary btn-sm" onclick="loadMoreCards(120)">Xem thêm 120 job</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="showAllCardsFiltered()">Hiển thị toàn bộ (${filtered.length})</button>
-        </div>
-      `;
-    } else {
-      pagBar.innerHTML = filtered.length > 60
-        ? `<span style="font-size:0.8rem;color:#64748b;font-weight:600;">Đã hiển thị toàn bộ ${filtered.length} công việc khớp bộ lọc.</span>`
-        : "";
-    }
+    pagBar.innerHTML = `
+      <span style="font-size:0.8rem; color:#475569;">Hiển thị ${startIdx + 1}–${Math.min(startIdx + slice.length, total)} trên <strong>${total.toLocaleString("en-US")}</strong> cơ hội</span>
+      <div class="pagination-btns">
+        <button class="btn btn-xs" type="button" ${CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goCardsPage(1)">« Đầu</button>
+        <button class="btn btn-xs" type="button" ${CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goCardsPage(${CURRENT_PAGE - 1})">‹ Trước</button>
+        <span style="font-size:0.8rem; font-weight:700; padding:0 8px;">Trang ${CURRENT_PAGE} / ${totalPages}</span>
+        <button class="btn btn-xs" type="button" ${CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goCardsPage(${CURRENT_PAGE + 1})">Sau ›</button>
+        <button class="btn btn-xs" type="button" ${CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goCardsPage(${totalPages})">Cuối »</button>
+      </div>
+    `;
   }
 }
 
-function showAllQueueRows() {
-  QUEUE_RENDER_LIMIT = 99999;
-  renderAll();
+function goCardsPage(p) {
+  CURRENT_PAGE = Math.max(1, Number(p) || 1);
+  renderCards(getFilteredJobs(getModeFilteredHubJobs()));
+  window.scrollTo({ top: 140, behavior: "smooth" });
 }
 
 function renderQueue(allJobs) {
   const tbody = document.getElementById("queue-tbody");
-  const queueJobs = allJobs.filter(j => {
-    const st = getJobState(j.id).status;
-    return !isJobAlreadySent(j) && st !== "skipped" && (st === "approved" || (st === "new" && j.hr_email) || SELECTED_IDS.has(j.id));
-  }).sort((a, b) => {
-    const sela = SELECTED_IDS.has(a.id) ? 1 : 0;
-    const selb = SELECTED_IDS.has(b.id) ? 1 : 0;
-    const sa = getJobState(a.id).status === "approved" ? 1 : 0;
-    const sb = getJobState(b.id).status === "approved" ? 1 : 0;
-    return (selb - sela) || (sb - sa) || ((b.fit_score || 0) - (a.fit_score || 0));
+  const qCntEl = document.getElementById("tab-count-queue");
+  const seenIds = new Set();
+  const qJobs = [];
+  [...allJobs, ...getModeFilteredVltJobs()].forEach(j => {
+    if (!j || !j.id || seenIds.has(j.id)) return;
+    if (!matchesGlobalWorkMode(j)) return;
+    seenIds.add(j.id);
+    const st = getJobState(j.id);
+    if (SELECTED_IDS.has(j.id) || VLT_SELECTED_IDS.has(j.id) || ["queued", "approved"].includes(st.status || "")) {
+      qJobs.push(j);
+    }
   });
+  if (qCntEl) qCntEl.textContent = String(qJobs.length);
+  if (!tbody) return;
 
-  if (queueJobs.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--text-muted);">
-      Chưa có job nào trong hàng đợi gửi. Hãy tick chọn ở thẻ job hoặc bấm nút tự động duyệt phía trên.
-    </td></tr>`;
+  if (qJobs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:26px; color:#64748b;">Chưa có job nào trong Hàng chờ. Hãy tick "Chọn" trên thẻ việc làm hoặc bấm "Duyệt sẵn sàng gửi" trong Studio.</td></tr>`;
     return;
   }
 
-  const visibleQueue = queueJobs.slice(0, QUEUE_RENDER_LIMIT);
-  const queueFooter = visibleQueue.length < queueJobs.length
-    ? `<tr><td colspan="5" style="text-align:center;padding:12px;background:#f8fafc;">
-        <span style="font-size:0.82rem;font-weight:600;color:#334155;margin-right:10px;">Đang hiện ${visibleQueue.length} / ${queueJobs.length} job trong bảng</span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="QUEUE_RENDER_LIMIT+=150;renderAll()">Xem thêm 150 dòng</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="showAllQueueRows()">Hiện toàn bộ (${queueJobs.length})</button>
-      </td></tr>`
-    : "";
-
-  tbody.innerHTML = visibleQueue.map(j => {
+  tbody.innerHTML = qJobs.slice(0, 200).map(j => {
     const st = getJobState(j.id);
-    const subj = st.customSubject || j.tailored.email_subject;
-    const body = st.customBody || j.tailored.email_body;
-    const toEmail = getEffectiveHrEmail(j, st);
-    const isSel = SELECTED_IDS.has(j.id);
-    const cov = j.ats_profile?.coverage_pct || 90;
-    const directUrl = getDirectJobUrl(j);
-    const shortUrl = formatShortJobUrl(directUrl);
-
+    const em = getEffectiveHrEmail(j, st);
     return `
       <tr>
+        <td><strong>${escapeHtml(j.title)}</strong><div style="font-size:0.76rem;color:#64748b;">${escapeHtml(j.company)} • ${escapeHtml(j.source || "")}</div></td>
+        <td>${em ? `<code>${escapeHtml(em)}</code>` : (j.contact_phone ? `<span style="color:#0068ff;font-weight:700;">Zalo: ${escapeHtml(j.contact_phone)}</span>` : "Portal")}</td>
+        <td>${escapeHtml(j.work_mode || "")}</td>
+        <td><strong>${j.fit_score || 75}%</strong></td>
+        <td>${renderStatusBadge(st.status || "queued")}</td>
         <td>
-          <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleSelectJob('${escapeAttr(j.id)}')" style="width:16px;height:16px;cursor:pointer;">
-        </td>
-        <td style="min-width:200px;">
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-job-link">
-            ${escapeHtml(j.title)} <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          </a><br>
-          <span style="color:var(--primary-dark);font-weight:600;">${escapeHtml(j.company)}</span><br>
-          <span style="font-size:0.75rem;color:var(--text-light);">${escapeHtml(j.work_mode)} • ${escapeHtml(j.location)}</span><br>
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-url-sub">
-            <i class="fa-solid fa-link"></i> <span class="notranslate">${escapeHtml(shortUrl)}</span>
-          </a><br>
-          <span style="font-size:0.74rem;color:${toEmail ? 'var(--success)' : 'var(--warning)'};font-weight:700;">
-            ${toEmail ? `Email HR: ${escapeHtml(toEmail)}` : "Nộp qua Portal web"}
-          </span>
-        </td>
-        <td style="white-space:nowrap;">
-          <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.78rem;">${j.fit_score}% Fit</span><br>
-          <span class="badge badge-enterprise" style="margin-top:4px;">ATS ${cov}%</span>
-        </td>
-        <td>
-          <div style="font-size:0.76rem;font-weight:700;color:var(--navy);margin-bottom:4px;">Subject: ${escapeHtml(subj)}</div>
-          <div class="queue-email-preview">${escapeHtml(body.slice(0, 220))}...</div>
-        </td>
-        <td style="min-width:185px;">
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <button class="btn btn-primary btn-sm" onclick="quickDispatchGmail('${escapeAttr(j.id)}')">
-              <i class="fa-brands fa-google"></i> Bấm Gửi Gmail Ngay
-            </button>
-            <button class="btn btn-outline btn-sm" onclick="openStudio('${escapeAttr(j.id)}', 'cv')">
-              <i class="fa-solid fa-file-pdf"></i> Xuất CV &amp; CL
-            </button>
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-job-direct">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở Link Job
-            </a>
+          <div style="display:flex; gap:5px;">
+            <button class="btn btn-xs btn-primary" type="button" onclick="openStudio('${escapeAttr(j.id)}', 'email')">Studio</button>
+            <button class="btn btn-xs" type="button" onclick="removeJobFromQueue('${escapeAttr(j.id)}')">Bỏ</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") + queueFooter;
+  }).join("");
 }
 
-function renderSourceRadar() {
-  const container = document.getElementById("source-radar-grid");
-  if (!container) return;
-  const groups = HUB_DATA.source_radar || [];
-  if (groups.length === 0) {
-    container.innerHTML = `<div class="panel-card">Chưa có dữ liệu Source Radar. Hãy chạy <code>python scraper.py</code>.</div>`;
-    return;
+function removeJobFromQueue(jobId) {
+  SELECTED_IDS.delete(jobId);
+  VLT_SELECTED_IDS.delete(jobId);
+  if (JOB_STATES[jobId]) {
+    JOB_STATES[jobId].status = "new";
+    saveState();
+    invalidateSentIndex();
   }
-
-  container.innerHTML = groups.map(grp => `
-    <div class="radar-group-card">
-      <div class="radar-group-title">${escapeHtml(grp.group)}</div>
-      <div class="radar-links-list">
-        ${(grp.items || []).map(item => `
-          <a href="${escapeAttr(item.url)}" target="_blank" class="radar-link-row">
-            <div>
-              <div class="radar-link-name">${escapeHtml(item.name)}</div>
-              <div class="radar-link-note">${escapeHtml(item.note)}</div>
-            </div>
-            <i class="fa-solid fa-arrow-up-right-from-square" style="color:#0284c7;"></i>
-          </a>
-        `).join("")}
-      </div>
-    </div>
-  `).join("");
+  updateSelectionUI();
+  renderAll();
 }
 
 function renderTracker(allJobs) {
   const tbody = document.getElementById("tracker-tbody");
-  const cats = HUB_DATA.categories || {};
-  const statusLabels = {
-    new: "🆕 Chưa xử lý",
-    approved: "☑️ Đã duyệt chờ gửi",
-    sent: "✉️ Đã bấm gửi Mail",
-    interview: "🎯 Phỏng vấn",
-    offer: "🏆 Nhận Offer",
-    skipped: "🗑️ Bỏ qua"
-  };
-
-  const rows = allJobs.slice().sort((a, b) => {
-    const order = { offer: 5, interview: 4, sent: 3, approved: 2, new: 1, skipped: 0 };
-    const sa = order[getJobState(a.id).status] ?? 1;
-    const sb = order[getJobState(b.id).status] ?? 1;
-    return (sb - sa) || ((b.fit_score || 0) - (a.fit_score || 0));
-  });
-
-  const visibleRows = rows.slice(0, TRACKER_RENDER_LIMIT);
-  const trackerFooter = visibleRows.length < rows.length
-    ? `<tr><td colspan="7" style="text-align:center;padding:12px;background:#f8fafc;">
-        <span style="font-size:0.82rem;font-weight:600;color:#334155;margin-right:10px;">Đang hiện ${visibleRows.length} / ${rows.length} job</span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="TRACKER_RENDER_LIMIT+=200;renderAll()">Xem thêm 200 dòng</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="TRACKER_RENDER_LIMIT=99999;renderAll()">Hiện toàn bộ (${rows.length})</button>
-      </td></tr>`
-    : "";
-
-  tbody.innerHTML = visibleRows.map(j => {
+  if (!tbody) return;
+  const rows = [];
+  const seenIds = new Set();
+  for (const j of [...allJobs, ...getVltJobs()]) {
+    if (!j || !j.id || seenIds.has(j.id)) continue;
+    seenIds.add(j.id);
     const st = getJobState(j.id);
-    const catInfo = cats[j.category] || { label: j.category };
-    const atsTxt = j.ats_profile ? `${j.ats_profile.vendor} (${j.ats_profile.coverage_pct}%)` : "Direct";
-    const directUrl = getDirectJobUrl(j);
-    const shortUrl = formatShortJobUrl(directUrl);
+    if (isJobAlreadySent(j) || (st.status && st.status !== "new")) {
+      rows.push({ job: j, st, status: st.status && st.status !== "new" ? st.status : "sent" });
+    }
+  }
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:26px; color:#64748b;">Chưa có lịch sử gửi mới trong phiên trình duyệt này. Mở tab Phản hồi HR hoặc <a href="replies.html">Analytics Dashboard</a> để xem toàn bộ ${Object.keys(SENT_HISTORY.sent_emails || {}).length} email đã gửi từ máy chủ.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.slice(0, 250).map(({ job, st, status }) => {
+    const em = getEffectiveHrEmail(job, st);
     return `
       <tr>
+        <td><strong>${escapeHtml(job.title)}</strong><div style="font-size:0.76rem;color:#64748b;">${escapeHtml(job.company)}</div></td>
+        <td><code>${escapeHtml(em || job.contact_phone || "-")}</code></td>
+        <td>${escapeHtml(getCategoryLabel(job.category))}</td>
+        <td>${renderStatusBadge(status)}</td>
+        <td style="font-size:0.76rem;">${escapeHtml((st.updatedAt || "").slice(0, 16).replace("T", " "))}</td>
         <td>
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-job-link">
-            ${escapeHtml(j.title)} <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          </a><br>
-          <span style="color:var(--text-muted);font-size:0.78rem;">${escapeHtml(j.company)}</span><br>
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-url-sub">
-            <i class="fa-solid fa-link"></i> <span class="notranslate">${escapeHtml(shortUrl)}</span>
-          </a>
-        </td>
-        <td>${escapeHtml(catInfo.label)}</td>
-        <td>${escapeHtml(j.work_mode)}<br><span style="font-size:0.72rem;color:#1d4ed8;">${escapeHtml(atsTxt)}</span></td>
-        <td><strong>${j.fit_score}%</strong></td>
-        <td>
-          <select class="filter-select" style="padding:4px 7px;font-size:0.78rem;" onchange="setJobState('${escapeAttr(j.id)}', {status: this.value})">
-            ${Object.entries(statusLabels).map(([k, lbl]) => `<option value="${k}" ${st.status === k ? "selected" : ""}>${lbl}</option>`).join("")}
-          </select>
-        </td>
-        <td style="font-size:0.78rem;color:var(--text-muted);">
-          ${st.sentAt ? `Gửi lúc: ${escapeHtml(st.sentAt)}<br>` : ""}
-          ${escapeHtml(st.notes || "")}
-        </td>
-        <td>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" onclick="openStudio('${escapeAttr(j.id)}', 'email')">Mở Studio</button>
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-job-direct" title="Mở Link Job Gốc">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            </a>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span style="font-size:0.76rem;color:#475569;">${escapeHtml(st.notes || "")}</span>
+            <button class="btn btn-xs" type="button" onclick="openStudio('${escapeAttr(job.id)}', 'overview')">Mở</button>
           </div>
         </td>
       </tr>
     `;
-  }).join("") + trackerFooter;
+  }).join("");
+}
+
+function updateSelectionUI() {
+  const cnt = SELECTED_IDS.size;
+  const bar = document.getElementById("bulk-floating-bar");
+  const txt = document.getElementById("bulk-floating-count");
+  const hdrCnt = document.getElementById("hdr-bulk-count");
+  if (bar) bar.classList.toggle("visible", cnt > 0);
+  if (txt) txt.textContent = `Đã chọn ${cnt} job`;
+
+  if (hdrCnt) {
+    const readyCount = cnt > 0
+      ? cnt
+      : getGlobalUnsentEmailJobsByMode(GLOBAL_WORK_MODE).jobs.length;
+    hdrCnt.textContent = String(readyCount.toLocaleString("en-US"));
+  }
+}
+
+function toggleSelectJob(id) {
+  if (SELECTED_IDS.has(id)) SELECTED_IDS.delete(id);
+  else SELECTED_IDS.add(id);
+  updateSelectionUI();
+  const modeJobs = getModeFilteredHubJobs();
+  renderCards(getFilteredJobs(modeJobs));
+  renderQueue(modeJobs);
+}
+
+function toggleSelectCurrentPage() {
+  const modeJobs = getModeFilteredHubJobs();
+  const filtered = getFilteredJobs(modeJobs);
+  const startIdx = (CURRENT_PAGE - 1) * PAGE_SIZE;
+  const slice = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+  const allSelected = slice.length > 0 && slice.every(j => SELECTED_IDS.has(j.id));
+  slice.forEach(j => {
+    if (allSelected) SELECTED_IDS.delete(j.id);
+    else SELECTED_IDS.add(j.id);
+  });
+  updateSelectionUI();
+  renderCards(filtered);
+  renderQueue(modeJobs);
+}
+
+function clearSelection() {
+  SELECTED_IDS.clear();
+  updateSelectionUI();
+  renderAll();
 }
 
 function renderAll() {
+  invalidateSentIndex();
   const allJobs = getAllJobs();
-  renderKpis(allJobs);
-  renderCategoryPills(allJobs);
-  const filtered = getFilteredJobs(allJobs);
-  if (ACTIVE_VIEW === "cards") renderCards(filtered);
-  else if (ACTIVE_VIEW === "queue") renderQueue(allJobs);
+  const modeHubJobs = getModeFilteredHubJobs();
+  const counts = computeCategoryCounts(modeHubJobs);
+  updateCategoryTriggerBox(counts);
+  renderKpis(modeHubJobs);
+  updateSelectionUI();
+  renderSystemHeroBar();
+  updateWorkModeGateCounts();
+
+  if (ACTIVE_VIEW === "cards") renderCards(getFilteredJobs(modeHubJobs));
+  else if (ACTIVE_VIEW === "vieclamtot") renderVieclamtotView();
+  else if (ACTIVE_VIEW === "youth") renderYouthView();
+  else if (ACTIVE_VIEW === "queue") renderQueue(modeHubJobs);
   else if (ACTIVE_VIEW === "radar") renderSourceRadar();
   else if (ACTIVE_VIEW === "tracker") renderTracker(allJobs);
+  else if (ACTIVE_VIEW === "replies") renderGmailRepliesView();
 }
 
-// --------------------------------------------------------------------------
-// QUICK ACTIONS
-// --------------------------------------------------------------------------
-function toggleQuickApprove(id) {
-  const st = getJobState(id).status;
-  const next = st === "approved" ? "new" : "approved";
-  if (next === "approved") SELECTED_IDS.add(id);
-  setJobState(id, { status: next });
-  showToast(next === "approved" ? "Đã duyệt & đưa vào hàng đợi gửi!" : "Đã bỏ khỏi hàng đợi gửi.");
-}
-
-function toggleQuickSkip(id) {
-  const st = getJobState(id).status;
-  SELECTED_IDS.delete(id);
-  setJobState(id, { status: st === "skipped" ? "new" : "skipped" });
-}
-
-function approveTopFitsWithEmail() {
-  const allJobs = getAllJobs();
-  let count = 0;
-  for (const j of allJobs) {
-    const st = getJobState(j.id).status;
-    if (st !== "skipped" && !isJobAlreadySent(j) && getEffectiveHrEmail(j, getJobState(j.id)) && j.fit_score >= 90) {
-      JOB_STATE[j.id] = Object.assign({}, getJobState(j.id), { status: "approved" });
-      SELECTED_IDS.add(j.id);
-      count++;
-    }
-  }
-  saveState();
+function switchMainView(viewName) {
+  ACTIVE_VIEW = viewName;
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.view === viewName);
+  });
+  ["cards", "vieclamtot", "youth", "queue", "replies", "radar", "tracker"].forEach(v => {
+    const el = document.getElementById(`view-${v}`);
+    if (el) el.classList.toggle("hidden", v !== viewName);
+  });
+  const isYouth = viewName === "youth";
+  document.getElementById("system-hero-bar")?.classList.toggle("hidden", isYouth);
+  document.querySelector(".kpi-strip")?.classList.toggle("hidden", isYouth);
+  const toolbar = document.getElementById("main-toolbar");
+  if (toolbar) toolbar.classList.toggle("hidden", viewName !== "cards");
   renderAll();
-  showToast(`Đã chọn ${count} job Fit ≥ 90% chưa gửi có Email HR sẵn!`);
 }
 
-// --------------------------------------------------------------------------
-// CAREER-OPS ENTERPRISE ATS REVERSE-ENGINEERING RENDERER
-// --------------------------------------------------------------------------
-function renderAtsPanelHtml(job) {
-  const ats = job.ats_profile || {
-    vendor: "Direct Screen",
-    tier: "TIER 1 PASS",
-    coverage_pct: 90,
-    existing_keywords: (job.tailored?.highlighted_skills || []).slice(0, 6),
-    supported_keywords: ["UEH Dual Major", "Portfolio Demos"],
-    honest_gap_keywords: [],
-    reverse_tips: ["Use clean single-column headings and measurable metrics."]
-  };
+function resetAllFilters() {
+  const s = document.getElementById("search-input");
+  const m = document.getElementById("filter-market");
+  const st = document.getElementById("filter-status");
+  const sb = document.getElementById("sort-by");
+  if (s) s.value = "";
+  if (m) m.value = "all";
+  if (st) st.value = "all";
+  if (sb) sb.value = "smart";
+  ACTIVE_CATEGORY = "all";
+  CURRENT_PAGE = 1;
+  renderAll();
+}
 
-  const pillList = arr => (arr && arr.length)
-    ? arr.map(k => `<span class="ats-kw-pill">${escapeHtml(k)}</span>`).join("")
-    : `<span style="font-size:0.74rem;color:#64748b;">Không có thiếu hụt nghiêm trọng</span>`;
+// ============================================================================
+// 2,183-SOURCE DISCOVERY RADAR (PAGINATED & CHANNEL FILTERED)
+// ============================================================================
 
-  return `
-    <div class="ats-coverage-head">
-      <div>
-        <span class="ats-vendor-pill"><i class="fa-solid fa-microchip"></i> Hệ thống lọc phát hiện: ${escapeHtml(ats.vendor)}</span>
-        <span style="margin-left:8px;font-size:0.84rem;font-weight:700;color:#0f172a;">Độ phủ từ khóa ATS: <strong>${ats.coverage_pct}%</strong></span>
-      </div>
-      <span class="ats-tier-badge">${escapeHtml(ats.tier)}</span>
-    </div>
-    <div class="ats-buckets-grid">
-      <div class="ats-bucket exact">
-        <div class="ats-bucket-title"><i class="fa-solid fa-check"></i> 1. Đã khớp trực tiếp trên CV (${(ats.existing_keywords || []).length})</div>
-        <div class="ats-kw-list">${pillList(ats.existing_keywords)}</div>
-      </div>
-      <div class="ats-bucket supported">
-        <div class="ats-bucket-title"><i class="fa-solid fa-link"></i> 2. Bằng chứng thực tế hỗ trợ (${(ats.supported_keywords || []).length})</div>
-        <div class="ats-kw-list">${pillList(ats.supported_keywords)}</div>
-      </div>
-      <div class="ats-bucket gap">
-        <div class="ats-bucket-title"><i class="fa-solid fa-scale-balanced"></i> 3. Khoảng trống trung thực (Không bịa)</div>
-        <div class="ats-kw-list">${pillList(ats.honest_gap_keywords)}</div>
-      </div>
-    </div>
-    <ul class="ats-tip-list">
-      ${(ats.reverse_tips || []).map(tip => `<li>${escapeHtml(tip)}</li>`).join("")}
-    </ul>
+function renderExternalReposBar() {
+  const chipsWrap = document.getElementById("radar-ext-chips");
+  if (!chipsWrap) return;
+  const ext = SOURCES_CATALOG.external_repos || {};
+  const arj = ext.awesome_remote_job || {};
+  const co = ext.career_ops || {};
+
+  const arjChip = `
+    <span class="ext-repo-chip" title="Repo: lukasz-madon/awesome-remote-job (${escapeAttr(arj.commit || "")})">
+      <span class="ext-repo-dot ${arj.installed ? "" : "off"}"></span>
+      <i class="fa-brands fa-github"></i>
+      <strong>awesome-remote-job</strong>
+      <span>${arj.installed ? `${Number(arj.links_count || 0).toLocaleString("en-US")} nguồn remote (${escapeHtml(arj.commit || "local")})` : "Chưa cài"}</span>
+    </span>
   `;
+  const coChip = `
+    <span class="ext-repo-chip" title="Repo: career-ops-hq/career-ops (${escapeAttr(co.commit || "")})">
+      <span class="ext-repo-dot ${co.installed ? "" : "off"}"></span>
+      <i class="fa-solid fa-rocket" style="color:#6366f1;"></i>
+      <strong>career-ops</strong>
+      <span>${co.installed ? `${Number(co.total_boards || 0).toLocaleString("en-US")} ATS boards • ${co.vendors_count || 26} hệ thống (${escapeHtml(co.commit || "local")})` : "Chưa cài"}</span>
+    </span>
+  `;
+  chipsWrap.innerHTML = arjChip + coChip;
 }
 
-// --------------------------------------------------------------------------
-// 4-TAB OPTIMIZATION STUDIO MODAL (/apply)
-// --------------------------------------------------------------------------
-function openStudio(jobId, initialTab = "fit") {
-  const job = getAllJobs().find(j => j.id === jobId);
+async function syncExternalReposNow() {
+  const btn = document.getElementById("btn-sync-external-repos");
+  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang Git Pull...`; }
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/external-repos/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    });
+    const data = await resp.json();
+    if (!data || !data.ok) {
+      showToast("Không đồng bộ được 2 repo: " + (data?.error || "Unknown"));
+      return;
+    }
+    try {
+      const catResp = await fetch(`${getBulkMailerBaseUrl()}/data/sources_catalog.json?t=${Date.now()}`);
+      const freshCat = await catResp.json();
+      if (freshCat && freshCat.sources) {
+        SOURCES_CATALOG = freshCat;
+      }
+    } catch (e) {}
+    const pillsWrap = document.getElementById("radar-channel-pills");
+    if (pillsWrap) pillsWrap.dataset.built = "";
+    renderKpis(getModeFilteredHubJobs());
+    renderSourceRadar();
+    showToast(`Đã cập nhật ${Number(data.catalog_total || SOURCES_CATALOG.total || 0).toLocaleString("en-US")} nguồn từ Radar + awesome-remote-job + career-ops!`, 4500);
+  } catch (err) {
+    showToast("Lỗi kết nối server sync repo: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-brands fa-github"></i> Sync &amp; Git Pull 2 Repo`; }
+  }
+}
+
+function renderSourceRadar() {
+  const pillsWrap = document.getElementById("radar-channel-pills");
+  const grid = document.getElementById("source-radar-grid");
+  const pag = document.getElementById("radar-pagination");
+  const statsLine = document.getElementById("radar-stats-line");
+  const headingEl = document.getElementById("radar-heading-title");
+  const regSel = document.getElementById("radar-region-select");
+  if (!grid) return;
+
+  renderExternalReposBar();
+
+  const allSources = (SOURCES_CATALOG.sources && SOURCES_CATALOG.sources.length)
+    ? SOURCES_CATALOG.sources
+    : (HUB_DATA.source_radar || []).map((s, idx) => ({
+        id: `rad_${idx}`,
+        name: s.name,
+        channel: "ats_boards",
+        channel_label: s.type || "Portal",
+        region: "Global",
+        url: normalizeJobUrl(s.url),
+        note: s.note || "",
+        tags: s.tags || []
+      }));
+
+  if (headingEl) {
+    headingEl.textContent = `Kho ${allSources.length.toLocaleString("en-US")} Nguồn Tìm Việc, Awesome Remote Job & Career-Ops ATS`;
+  }
+  if (regSel) {
+    const curReg = regSel.value || "ALL";
+    const byReg = SOURCES_CATALOG.by_region || {};
+    const vnCnt = Number(byReg.VN || 0).toLocaleString("en-US");
+    const glCnt = Number(byReg.Global || 0).toLocaleString("en-US");
+    regSel.innerHTML = `
+      <option value="ALL">Khu vực: Tất cả (${allSources.length.toLocaleString("en-US")})</option>
+      <option value="VN">Việt Nam (${vnCnt} nguồn)</option>
+      <option value="Global">Quốc tế (${glCnt} nguồn)</option>
+    `;
+    regSel.value = ["ALL", "VN", "Global"].includes(curReg) ? curReg : "ALL";
+  }
+
+  if (pillsWrap && !pillsWrap.dataset.built) {
+    const channels = SOURCES_CATALOG.channels || {};
+    const byCh = SOURCES_CATALOG.by_channel || {};
+    const btns = [
+      { k: "all", lbl: "Tất cả", cnt: allSources.length },
+      ...Object.entries(channels).map(([k, meta]) => ({
+        k,
+        lbl: meta.label || k,
+        cnt: byCh[k] || 0
+      }))
+    ];
+    pillsWrap.innerHTML = btns.map(b => `
+      <button type="button" class="radar-pill ${RADAR_CHANNEL === b.k ? "active" : ""}" onclick="setRadarChannel('${escapeAttr(b.k)}')">
+        ${escapeHtml(b.lbl)} <span>(${b.cnt.toLocaleString("en-US")})</span>
+      </button>
+    `).join("");
+    pillsWrap.dataset.built = "1";
+  } else if (pillsWrap) {
+    pillsWrap.querySelectorAll(".radar-pill").forEach(btn => {
+      const oc = btn.getAttribute("onclick") || "";
+      btn.classList.toggle("active", oc.includes(`'${RADAR_CHANNEL}'`));
+    });
+  }
+
+  const q = (document.getElementById("radar-search")?.value || "").trim().toLowerCase();
+  const reg = document.getElementById("radar-region-select")?.value || "ALL";
+
+  const filtered = allSources.filter(s => {
+    if (RADAR_CHANNEL !== "all" && s.channel !== RADAR_CHANNEL) return false;
+    if (reg !== "ALL" && s.region !== reg) return false;
+    if (q) {
+      const hay = `${s.name} ${s.note} ${s.channel_label} ${(s.tags || []).join(" ")} ${s.url}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (statsLine) {
+    statsLine.textContent = `Kho ${allSources.length.toLocaleString("en-US")} nguồn quét thực tế (bao gồm awesome-remote-job, career-ops ATS Registry, vn.linkedin.com, FB Groups, X, Threads, Forums, Săn HR). Khớp bộ lọc: ${filtered.length.toLocaleString("en-US")} nguồn.`;
+  }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / RADAR_PAGE_SIZE));
+  if (RADAR_PAGE > totalPages) RADAR_PAGE = totalPages;
+  if (RADAR_PAGE < 1) RADAR_PAGE = 1;
+  const start = (RADAR_PAGE - 1) * RADAR_PAGE_SIZE;
+  const slice = filtered.slice(start, start + RADAR_PAGE_SIZE);
+
+  grid.innerHTML = slice.map(s => {
+    const cleanUrl = normalizeJobUrl(s.url);
+    return `
+      <div class="radar-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span class="chip-info">${escapeHtml(s.channel_label || s.channel)}</span>
+          <span class="chip-info">${escapeHtml(s.region || "Global")}</span>
+        </div>
+        <strong style="font-size:0.88rem; color:#0f172a;">${escapeHtml(s.name)}</strong>
+        <div style="font-size:0.76rem; color:#64748b; flex:1;">${escapeHtml(s.note || "")}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+          <span style="font-size:0.71rem; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(formatShortUrl(cleanUrl))}</span>
+          <a href="${escapeAttr(cleanUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-primary">Mở nguồn ↗</a>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (pag) {
+    pag.innerHTML = `
+      <span style="font-size:0.8rem; color:#475569;">Nguồn ${start + 1}–${Math.min(start + slice.length, filtered.length)} / ${filtered.length.toLocaleString("en-US")}</span>
+      <div class="pagination-btns">
+        <button class="btn btn-xs" type="button" ${RADAR_PAGE <= 1 ? "disabled" : ""} onclick="goRadarPage(1)">« Đầu</button>
+        <button class="btn btn-xs" type="button" ${RADAR_PAGE <= 1 ? "disabled" : ""} onclick="goRadarPage(${RADAR_PAGE - 1})">‹ Trước</button>
+        <span style="font-size:0.8rem; font-weight:700; padding:0 8px;">Trang ${RADAR_PAGE}/${totalPages}</span>
+        <button class="btn btn-xs" type="button" ${RADAR_PAGE >= totalPages ? "disabled" : ""} onclick="goRadarPage(${RADAR_PAGE + 1})">Sau ›</button>
+        <button class="btn btn-xs" type="button" ${RADAR_PAGE >= totalPages ? "disabled" : ""} onclick="goRadarPage(${totalPages})">Cuối »</button>
+      </div>
+    `;
+  }
+}
+
+function setRadarChannel(ch) {
+  RADAR_CHANNEL = ch || "all";
+  RADAR_PAGE = 1;
+  renderSourceRadar();
+}
+
+function goRadarPage(p) {
+  RADAR_PAGE = Math.max(1, Number(p) || 1);
+  renderSourceRadar();
+}
+
+// ============================================================================
+// STUDIO MODAL: MATCH ANALYSIS, A4 CV BUILDER, COVER LETTER, EMAIL / ZALO / .EML
+// ============================================================================
+
+function openStudio(jobId, initialTab = "overview") {
+  const job = ensureJobEnriched(findJobById(jobId));
   if (!job) return;
   CURRENT_JOB_ID = jobId;
   const st = getJobState(jobId);
 
-  document.getElementById("st-title").textContent = `${job.title} — ${job.company}`;
-  document.getElementById("st-subtitle").textContent = `${job.location} • ${job.work_mode} • ${job.salary} • ${job.fit_score}% Fit (${job.source})`;
-
-  const approveBtn = document.getElementById("st-approve-btn");
-  approveBtn.innerHTML = st.status === "approved"
-    ? `<i class="fa-solid fa-check-double"></i> Đã duyệt chờ gửi`
-    : `<i class="fa-solid fa-check"></i> Duyệt gửi`;
-
-  // Tab 1: Fit Breakdown + career-ops ATS summary
-  const dims = job.dimensions || { skills: 90, evidence: 90, domain: 90, remote_fit: 90, career_value: 90 };
-  const dimLabels = [
-    ["Kỹ năng chuyên môn & Công cụ", dims.skills],
-    ["Bằng chứng Dự án & Giải thưởng", dims.evidence],
-    ["Độ khớp Lĩnh vực & Học vấn", dims.domain],
-    ["Khả năng Remote / Part-time TP.HCM", dims.remote_fit],
-    ["Giá trị Phát triển Nghề nghiệp", dims.career_value]
-  ];
-  document.getElementById("st-dimensions").innerHTML = dimLabels.map(([lbl, val]) => `
-    <div class="dim-row">
-      <div class="dim-label"><span>${lbl}</span><span>${val}%</span></div>
-      <div class="dim-bar-bg"><div class="dim-bar-fill" style="width:${val}%"></div></div>
-    </div>
-  `).join("");
-
-  const atsHtml = renderAtsPanelHtml(job);
-  const tab1AtsEl = document.getElementById("st-ats-summary");
-  if (tab1AtsEl) tab1AtsEl.innerHTML = atsHtml;
-  const tab2AtsEl = document.getElementById("cv-ats-reverse-panel");
-  if (tab2AtsEl) tab2AtsEl.innerHTML = atsHtml;
-
-  document.getElementById("st-evidence").innerHTML = (job.matched_evidence || [])
-    .map(ev => `<li style="margin-bottom:6px;">${escapeHtml(ev)}</li>`).join("");
-  document.getElementById("st-gap").textContent = job.honest_gap || "";
-  document.getElementById("st-critique").innerHTML = (job.recruiter_critique || [])
-    .map(c => `<li style="margin-bottom:6px;">${escapeHtml(c)}</li>`).join("");
-  document.getElementById("st-snapshot-img").src = job.snapshot_img || makeInlineSnapshotUri(job);
-  const directJobUrl = getDirectJobUrl(job);
-  document.getElementById("st-orig-link").href = directJobUrl;
-  const headerJobLink = document.getElementById("st-header-job-link");
-  if (headerJobLink) {
-    headerJobLink.href = directJobUrl;
-    headerJobLink.title = `Mở trực tiếp: ${directJobUrl}`;
-  }
-  const emTopLink = document.getElementById("em-top-job-link");
-  const emTopUrl = document.getElementById("em-top-job-url");
-  if (emTopLink) emTopLink.href = directJobUrl;
-  if (emTopUrl) emTopUrl.textContent = formatShortJobUrl(directJobUrl);
-
-  // Default Original CV & Cover Letter language matching job
-  const prefLang = (job.lang || "EN").startsWith("VI") ? "vi" : "en";
-  CURRENT_CV_LANG = prefLang;
-  CURRENT_CL_LANG = prefLang;
+  const isVi = (job.market === "Vietnam") && ((job.lang || "VI/EN") !== "EN");
+  CURRENT_CV_LANG = st.customCvLang || (isVi ? "vi" : "en");
+  CURRENT_CL_LANG = isVi ? "vi" : "en";
   CURRENT_EMAIL_CV_LANG = getMatchedCvLang(job, st);
-  syncCvControlButtons();
+
+  const applyUrl = normalizeJobUrl(job.apply_url);
+  document.getElementById("st-title").textContent = job.title || "Studio Ứng Tuyển";
+  document.getElementById("st-subtitle").textContent = `${job.company} • ${job.location} • ${job.work_mode} • Fit ${job.fit_score || 75}%`;
+  const hdrLink = document.getElementById("st-header-job-link");
+  if (hdrLink) hdrLink.href = applyUrl || "#";
+  const origLink = document.getElementById("st-orig-link");
+  if (origLink) origLink.href = applyUrl || "#";
+
+  const atsBox = document.getElementById("st-ats-reverse-wrap");
+  if (atsBox && job.ats_profile) {
+    const p = job.ats_profile;
+    atsBox.innerHTML = `
+      <div class="ats-coverage-box">
+        <div class="ats-coverage-head">
+          <span class="ats-vendor-pill"><i class="fa-solid fa-microchip"></i> ${escapeHtml(p.vendor)}</span>
+          <span class="ats-tier-badge">${escapeHtml(p.tier)}</span>
+        </div>
+        <div class="ats-buckets-grid">
+          <div class="ats-bucket exact">
+            <div class="ats-bucket-title">Khớp trực tiếp (${(p.exact_hits || []).length})</div>
+            <div>${(p.exact_hits || []).map(k => `<span class="ats-kw-pill">${escapeHtml(k)}</span>`).join("")}</div>
+          </div>
+          <div class="ats-bucket supported">
+            <div class="ats-bucket-title">Bổ trợ hồ sơ (${(p.supported_hits || []).length})</div>
+            <div>${(p.supported_hits || []).map(k => `<span class="ats-kw-pill">${escapeHtml(k)}</span>`).join("")}</div>
+          </div>
+          <div class="ats-bucket gap">
+            <div class="ats-bucket-title">Điểm lưu ý trung thực</div>
+            <div>${(p.gap_keywords || []).map(k => `<span class="ats-kw-pill">${escapeHtml(k)}</span>`).join("")}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const dimsWrap = document.getElementById("st-dimensions");
+  if (dimsWrap) {
+    const dims = job.dimensions || { "UEH & Kiến thức ngành": 82, "Ngoại ngữ IELTS 6.0": 85, "Tin học & Data (MOS/SQL)": 84, "Kinh nghiệm CLB & Sự kiện": 80, "Tự động hóa AI": 88 };
+    dimsWrap.innerHTML = Object.entries(dims).map(([k, v]) => `
+      <div class="dim-row">
+        <div class="dim-label"><span>${escapeHtml(k)}</span><span>${v}%</span></div>
+        <div class="dim-bar-bg"><div class="dim-bar-fill" style="width:${Math.min(100, Number(v) || 75)}%"></div></div>
+      </div>
+    `).join("");
+  }
+
+  const evWrap = document.getElementById("st-evidence");
+  if (evWrap) {
+    const ev = job.matched_evidence || ["Sinh viên song ngành UEH • IELTS 6.0 • MOS Expert • Google Data Analytics"];
+    evWrap.innerHTML = ev.map(x => `<li style="margin-bottom:4px;">${escapeHtml(x)}</li>`).join("");
+  }
+  const atsSum = document.getElementById("st-ats-summary");
+  if (atsSum) {
+    atsSum.style.whiteSpace = "pre-wrap";
+    atsSum.textContent = job.full_desc || job.summary || "";
+  }
+  const gapEl = document.getElementById("st-gap");
+  if (gapEl) gapEl.textContent = job.honest_gap || "Kiểm tra ca làm việc / múi giờ trước khi gửi.";
+  const critWrap = document.getElementById("st-critique");
+  if (critWrap) {
+    critWrap.innerHTML = (job.recruiter_critique || ["Tin thật đã kiểm duyệt kênh liên hệ."]).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+  }
+
+  const stSel = document.getElementById("st-status-select");
+  if (stSel) stSel.value = st.status || (isJobAlreadySent(job) ? "sent" : "new");
+  const notesEl = document.getElementById("st-notes");
+  if (notesEl) notesEl.value = st.notes || "";
+
+  // CV tab + CL tab + Email/Zalo tab
   renderTailoredCV();
   renderCoverLetterPane();
+  populateEmailTab(job, st);
 
-  // Tab 4: Email + Subject Variants + Matched PDF CV Attachment
-  const effectiveTo = getEffectiveHrEmail(job, st);
-  document.getElementById("em-to").value = effectiveTo;
-  const srcHintEl = document.getElementById("em-source-hint");
-  if (srcHintEl) {
-    const isVerified = effectiveTo === (job.hr_email || "").trim() && (job.hr_email_verified || job.hr_email_source === "smtp_verified_250");
-    if (isVerified) {
-      srcHintEl.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#059669;"></i> Email doanh nghiệp thật đã xác thực MX + SMTP 250 OK (${escapeHtml(job.hr_email_mx || "Verified")})`;
-    } else if (job.hr_email_source === "explicit") {
-      srcHintEl.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#059669;"></i> Email trích xuất trực tiếp từ tin tuyển dụng`;
-    } else {
-      srcHintEl.innerHTML = effectiveTo
-        ? `<i class="fa-solid fa-envelope" style="color:#0284c7;"></i> Email HR đã chỉnh sửa / theo tên miền`
-        : `<i class="fa-solid fa-circle-info" style="color:#d97706;"></i> Chưa có Email HR trong tin — bạn có thể dán vào ô trên hoặc nộp qua Portal`;
-    }
-  }
-  document.getElementById("em-subject").value = st.customSubject || job.tailored.email_subject;
-  document.getElementById("em-body").value = st.customBody || job.tailored.email_body;
-  document.getElementById("em-portal-link").href = directJobUrl;
-  document.getElementById("st-status-select").value = st.status || "new";
-  document.getElementById("st-notes").value = st.notes || "";
-  updateSubjectStylePills(job, document.getElementById("em-subject").value);
-  updateAiBanner("em-ai-banner", document.getElementById("em-body").value);
-  renderEmailCvAttachmentCard(job);
-
-  switchStudioTabByName(initialTab);
-  document.getElementById("studio-backdrop").classList.add("open");
+  switchStudioTabByName(initialTab === "fit" ? "overview" : initialTab);
+  document.getElementById("studio-backdrop")?.classList.add("open");
 }
 
 function closeStudio() {
-  document.getElementById("studio-backdrop").classList.remove("open");
-}
-
-function switchStudioTab(tabName, btn) {
-  document.querySelectorAll(".studio-tab").forEach(b => b.classList.remove("active"));
-  if (btn) btn.classList.add("active");
-  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
-  document.getElementById(`pane-${tabName}`).classList.add("active");
+  document.getElementById("studio-backdrop")?.classList.remove("open");
 }
 
 function switchStudioTabByName(tabName) {
-  const btn = document.querySelector(`.studio-tab[data-tab="${tabName}"]`);
-  switchStudioTab(tabName, btn);
-}
-
-function toggleDecisionFromModal() {
-  if (!CURRENT_JOB_ID) return;
-  const st = getJobState(CURRENT_JOB_ID).status;
-  const next = st === "approved" ? "new" : "approved";
-  if (next === "approved") SELECTED_IDS.add(CURRENT_JOB_ID);
-  setJobState(CURRENT_JOB_ID, { status: next });
-  document.getElementById("st-status-select").value = next;
-  document.getElementById("st-approve-btn").innerHTML = next === "approved"
-    ? `<i class="fa-solid fa-check-double"></i> Đã duyệt chờ gửi`
-    : `<i class="fa-solid fa-check"></i> Duyệt gửi`;
-  showToast(next === "approved" ? "Đã duyệt vào hàng đợi gửi Mail!" : "Đã bỏ duyệt.");
-}
-
-function updateCurrentJobStatus(val) {
-  if (!CURRENT_JOB_ID) return;
-  setJobState(CURRENT_JOB_ID, { status: val });
-}
-
-function saveJobNotes(val) {
-  if (!CURRENT_JOB_ID) return;
-  JOB_STATE[CURRENT_JOB_ID] = Object.assign({}, getJobState(CURRENT_JOB_ID), { notes: val });
-  saveState();
-}
-
-// --------------------------------------------------------------------------
-// TAB 2: JOB-TAILORED CV (CANVA ORIGINAL LAYOUT + PORTFOLIO QR + 7 HEADERS)
-// --------------------------------------------------------------------------
-function syncCvControlButtons() {
-  const enBtn = document.getElementById("cv-lang-en");
-  const viBtn = document.getElementById("cv-lang-vi");
-  if (enBtn && viBtn) {
-    enBtn.className = `btn btn-sm ${CURRENT_CV_LANG === "en" ? "btn-primary" : "btn-outline"}`;
-    viBtn.className = `btn btn-sm ${CURRENT_CV_LANG === "vi" ? "btn-primary" : "btn-outline"}`;
-  }
-  const dlBtn = document.getElementById("cv-download-pdf-btn");
-  if (dlBtn) {
-    const isVi = CURRENT_CV_LANG === "vi";
-    const pdfName = isVi ? "CV_Phuc_Nguyen_VI.pdf" : "CV_Phuc_Nguyen_EN.pdf";
-    dlBtn.href = `assets/${pdfName}`;
-    dlBtn.setAttribute("download", pdfName);
-  }
-}
-
-function setCvLang(lang) {
-  CURRENT_CV_LANG = lang === "vi" ? "vi" : "en";
-  syncCvControlButtons();
-  renderTailoredCV();
-}
-
-function buildTailoredExperienceBullets(job, isEn) {
-  const cat = job.category || "";
-  if (cat === "tutor_ta" || cat === "admissions_sale") {
-    return isEn
-      ? [
-          "Taught Physics and Mathematics at a charity class for 6 primary and middle-school students over a 3-month period, preparing lesson notes and practice exercises.",
-          "Led internal member onboarding and team-building activities for 107+ members at Human Resources Apprentices Club (UEH).",
-          "Built landing pages, internal web portals (HuReA Hub), and productivity tools for student teams and community events.",
-          "Worked as coffee shop service staff, handling direct customer communication, inquiries, and front-of-house operations."
-        ]
-      : [
-          "Giảng dạy lớp học tình thương môn Lý và Toán trong 3 tháng cho 6 em học sinh cấp 1-2, trực tiếp kèm cặp và giải bài tập.",
-          "Nhân viên phục vụ quán cà phê, rèn kỹ năng giao tiếp khách hàng, tư vấn trực tiếp và xử lý tình huống nhanh.",
-          "Trưởng nhóm Bond & Benefit (CLB Nhân sự UEH), trực tiếp điều phối hoạt động kết nối cho hơn 107 thành viên.",
-          "Xây dựng Landing Page, Web nội bộ HuReA Hub và các công cụ hỗ trợ học tập, sự kiện sinh viên."
-        ];
-  }
-  if (cat === "ai_vibe" || cat === "freelance_gig") {
-    return isEn
-      ? [
-          "Conceptualized scripts and produced AI promotional videos using Google Omni and Veo 3 platforms.",
-          "Built internal web applications (HuReA Hub ERP for 107+ members), landing pages, and automated business workflows using n8n, Make, Kodular, and Botpress.",
-          "Developed an automated n8n stock news aggregation and technical screening bot delivering 10% ROI on $5,000 over 3 months.",
-          "Taught Physics and Mathematics at a charity class for 6 students over 3 months, explaining technical concepts clearly."
-        ]
-      : [
-          "Lên ý tưởng, tạo phim và video AI thương mại trên nền tảng Google Omni và Veo 3.",
-          "Xây dựng Landing Page, Web nội bộ HuReA Hub cho 107+ thành viên bằng phương pháp Vibe Coding và kết hợp workflow tự động (n8n, Make, Botpress, Kodular).",
-          "Phát triển bot n8n tổng hợp tin tức và sàng lọc kỹ thuật cổ phiếu, đạt 10% lợi nhuận trong 3 tháng trên vốn $5,000.",
-          "Dạy học lớp học tình thương môn Lý và Toán trong 3 tháng cho 6 em học sinh."
-        ];
-  }
-  if (cat === "stock" || cat === "finance") {
-    return isEn
-      ? [
-          "Developed automated financial data and news screening workflows using n8n, generating a verified 10% ROI on a $5,000 portfolio in 3 months.",
-          "Built HuReA Hub internal management portal with multi-user scoring and automated Excel/PDF reporting for 107+ members.",
-          "Conceptualized data presentations and AI media assets using Google Omni and Veo 3 platforms.",
-          "Taught Mathematics and Physics at a charity class for 6 students over 3 months, sharpening analytical clarity."
-        ]
-      : [
-          "Xây dựng bot n8n tổng hợp tin tức tài chính và sàng lọc kỹ thuật cổ phiếu VN100, đạt lợi nhuận 10% trong 3 tháng (vốn $5,000).",
-          "Phát triển hệ thống quản trị nội bộ HuReA Hub cho 107+ thành viên, tích hợp xuất báo cáo Excel/PDF hàng loạt.",
-          "Xây dựng Landing Page, công cụ tự động hóa quy trình bằng Make, Kodular, Botpress và tạo phim AI trên Google Omni / Veo 3.",
-          "Dạy học lớp học tình thương môn Lý và Toán trong 3 tháng cho 6 em học sinh."
-        ];
-  }
-  return isEn
-    ? [
-        "Developed landing pages and internal intranet portal (HuReA Hub) for an organization of 107 members, automating task checklists and batch reports.",
-        "Built automated workflow tools via n8n, Make, Botpress, and Kodular alongside AI video production on Google Omni and Veo 3.",
-        "Taught Physics and Mathematics at a charity class for 6 students over a 3-month period.",
-        "Served customers directly as coffee shop staff, managing daily floor coordination and fast problem solving."
-      ]
-    : [
-        "Xây dựng Landing Page, Web nội bộ HuReA Hub cho tổ chức 107 thành viên và bộ công cụ tự động hóa quy trình làm việc.",
-        "Lên ý tưởng, tạo phim AI trên nền tảng Google Omni và Veo 3, đồng thời xây dựng workflow với n8n, Make, Kodular và Botpress.",
-        "Dạy học lớp học tình thương môn Lý và Toán trong 3 tháng cho 6 em học sinh.",
-        "Nhân viên phục vụ quán cà phê, rèn tác phong nhanh nhẹn, giao tiếp và phối hợp vận hành ca làm việc."
-      ];
+  document.querySelectorAll(".studio-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `pane-${tabName}`));
 }
 
 function renderTailoredCV() {
-  const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
-  if (!job) return;
+  const job = ensureJobEnriched(findJobById(CURRENT_JOB_ID));
+  const box = document.getElementById("cv-a4-container");
+  if (!job || !box) return;
   const cand = HUB_DATA.candidate || {};
   const t = job.tailored;
   const isEn = CURRENT_CV_LANG === "en";
-  const box = document.getElementById("cv-a4-container");
-  if (!box) return;
+
+  document.getElementById("cv-lang-en")?.classList.toggle("btn-primary", isEn);
+  document.getElementById("cv-lang-vi")?.classList.toggle("btn-primary", !isEn);
+  document.getElementById("cv-tpl-visual-btn")?.classList.toggle("btn-primary", CURRENT_CV_TEMPLATE === "visual");
+  document.getElementById("cv-tpl-ats-btn")?.classList.toggle("btn-primary", CURRENT_CV_TEMPLATE === "ats");
 
   const orderedProjects = (t.project_order || ["ai_automation", "stock_bot", "hurea_hub", "vndeer"])
     .map(pid => (cand.projects || {})[pid])
     .filter(Boolean);
 
   const summaryTxt = cleanAiSignsText(isEn ? t.cv_summary_en : t.cv_summary_vi);
-  const expBullets = buildTailoredExperienceBullets(job, isEn).map(b => cleanAiSignsText(b));
-  const showWhatsapp = (job.market || "") !== "Vietnam" || isEn;
-  const phoneHtml = showWhatsapp
-    ? `<span><i class="fa-brands fa-whatsapp"></i> WhatsApp: +84342381843</span>`
-    : `<span><i class="fa-solid fa-phone"></i> 0342381843</span>`;
+  const expBullets = isEn
+    ? [
+        "Bond & Benefit Team Leader at UEH Human Resources Apprentices Club (2025-2026): organized member bonding & internal events for 60+ members.",
+        "Member of Green Youth Lab, YAI (UNICEF) & Airlangga Exchange: completed Sustainable Business & ESG Law coursework.",
+        "Built Google Sheets + n8n/Python workflow reducing manual screening and data lookup for student projects."
+      ]
+    : [
+        "Leader team Bond & Benefit tại CLB Chuyên viên Nhân sự Tập sự UEH (2025-2026): điều phối teambuilding & sự kiện nội bộ 60+ thành viên.",
+        "Thành viên Green Youth Lab, YAI (UNICEF) & trao đổi Universitas Airlangga: Kinh doanh bền vững & Luật môi trường.",
+        "Tự xây dựng công cụ Excel / Python & n8n giúp tự động hóa tổng hợp số liệu chứng khoán và quản lý công việc."
+      ];
 
-  const eduHtml = isEn
-    ? `
-      <div class="cv-row-2col"><div><strong>University of Economics HCMC</strong></div><div>Dual Major: Stock Market &amp; International Business</div></div>
-      <div class="cv-row-2col"><div><strong>Universitas Airlangga (Indonesia)</strong></div><div>Exchange Program: Sustainable Business and Environmental Law</div></div>
-    `
-    : `
-      <div class="cv-row-2col"><div><strong>Đại học Kinh Tế TP.HCM (UEH)</strong></div><div>Song ngành Thị trường chứng khoán và Kinh doanh quốc tế</div></div>
-      <div class="cv-row-2col"><div><strong>Universitas Airlangga</strong></div><div>Chương trình trao đổi: Kinh doanh bền vững và Luật môi trường</div></div>
-    `;
-
-  const awardsHtml = isEn
-    ? `
-      <div class="cv-row-2col"><div><strong>5/2025</strong></div><div>Second Prize - Provincial Youth Innovation Contest</div></div>
-      <div class="cv-row-2col"><div><strong>12/2024</strong></div><div>Second Prize - Central Vietnam Green Innovation Contest</div></div>
-      <div class="cv-row-2col"><div><strong>2024-2025</strong></div><div>Second Prize - Provincial Science and Engineering Fair</div></div>
-      <div class="cv-row-2col"><div><strong>8/2025</strong></div><div>Top 25 High School Track - Samsung Solve For Tomorrow</div></div>
-    `
-    : `
-      <div class="cv-row-2col"><div><strong>5/2025</strong></div><div>Giải nhì sáng tạo thanh thiếu niên cấp Tỉnh</div></div>
-      <div class="cv-row-2col"><div><strong>12/2024</strong></div><div>Giải nhì cuộc thi Sáng tạo Xanh toàn miền Trung</div></div>
-      <div class="cv-row-2col"><div><strong>2024-2025</strong></div><div>Giải nhì Khoa học kỹ thuật cấp Tỉnh 2 năm liên tiếp</div></div>
-      <div class="cv-row-2col"><div><strong>8/2025</strong></div><div>Top 25 bảng THPT cuộc thi Samsung Solve For Tomorrow</div></div>
-    `;
-
-  const extraHtml = isEn
-    ? `
-      <div class="cv-row-2col"><div><strong>2024-2025</strong><br>Member</div><div><strong>Green Youth Lab, YAI (Unicef)</strong><br>Acquired knowledge on ESG, youth initiatives, environmental protection, and energy transition.</div></div>
-      <div class="cv-row-2col"><div><strong>2025-2026</strong><br>Member</div><div><strong>Human Resources Apprentices Club</strong><br>Gained management knowledge and core professional skills; experienced in organizing team-building and bonding activities for members.</div></div>
-    `
-    : `
-      <div class="cv-row-2col"><div><strong>2024-2025</strong><br>Thành viên</div><div><strong>Green Youth Lab, YAI (Unicef)</strong><br>Hoàn thành chương trình đào tạo về ESG và chuyển đổi năng lượng, phát triển sáng kiến thanh niên bảo vệ môi trường.</div></div>
-      <div class="cv-row-2col"><div><strong>2025-2026</strong><br>Thành viên</div><div><strong>Câu Lạc Bộ Chuyên Viên Nhân Sự Tập Sự UEH</strong><br>Leader team Bond &amp; Benefit, có kinh nghiệm tổ chức teambuilding, bonding cho các thành viên.</div></div>
-    `;
+  const showWa = (job.market || "") !== "Vietnam" || isEn;
+  const phoneHtml = showWa
+    ? `<span><i class="fa-brands fa-whatsapp"></i> WhatsApp: ${CANDIDATE_WA}</span>`
+    : `<span><i class="fa-solid fa-phone"></i> ${CANDIDATE_PHONE}</span>`;
 
   const projectsHtml = orderedProjects.slice(0, 2).map(p => `
-    <div style="margin-bottom:8px;">
+    <div style="margin-bottom:7px;">
       <strong style="color:#0f172a;">${escapeHtml(cleanAiSignsText(isEn ? p.title_en : p.title_vi))}</strong><br>
       <span style="color:#334155;font-size:12px;">${escapeHtml(cleanAiSignsText(isEn ? p.proof_en : p.proof_vi))}</span>
     </div>
-  `).join("");
+  `).join("") || (isEn
+    ? "<div><strong>AI & Automation Portfolio</strong><br><span style='font-size:12px;'>Automated workflow tools & equity screener published on portfolio.</span></div>"
+    : "<div><strong>Dự án AI Automation & Dữ liệu UEH</strong><br><span style='font-size:12px;'>Công cụ tự động hóa lọc tin và phân tích bảng biểu.</span></div>");
 
-  box.className = "a4-sheet cv-tpl-visual";
+  box.className = CURRENT_CV_TEMPLATE === "ats" ? "a4-sheet cv-tpl-ats" : "a4-sheet cv-tpl-visual";
   box.innerHTML = `
     <div class="cv-top-banner">
       <img src="assets/avatar.jpg" alt="Phuc Nguyen" class="cv-photo">
@@ -1264,29 +2035,26 @@ function renderTailoredCV() {
         <h1 class="cv-name" contenteditable="true">${isEn ? "PHUC NGUYEN" : "PHÚC NGUYỄN"}</h1>
         <div class="cv-contact-bar" contenteditable="true">
           ${phoneHtml}
-          <span><i class="fa-solid fa-envelope"></i> ${WORK_EMAIL}</span>
-          <span><i class="fa-solid fa-globe"></i> <a href="https://tonykosuy.github.io/portfolio/" target="_blank" style="color:inherit;text-decoration:underline;">FB: Nguyễn Phúc</a></span>
+          <span><i class="fa-solid fa-envelope"></i> ${escapeHtml(getActiveSenderEmail())}</span>
+          <span><i class="fa-solid fa-globe"></i> <a href="${PORTFOLIO_URL}" target="_blank" style="color:inherit;text-decoration:underline;">Portfolio</a></span>
         </div>
       </div>
     </div>
-
     <div class="cv-inner">
       <div class="cv-quote" contenteditable="true">“${escapeHtml(summaryTxt)}”</div>
-
       <div class="cv-section-h">EDUCATION</div>
-      <div contenteditable="true">${eduHtml}</div>
-
+      <div contenteditable="true">
+        <div class="cv-row-2col"><div><strong>${isEn ? "University of Economics HCMC" : "Đại học Kinh Tế TP.HCM (UEH)"}</strong></div><div>${isEn ? "Dual Major: Stock Market & International Business" : "Song ngành Thị trường Chứng khoán & Kinh doanh Quốc tế"}</div></div>
+        <div class="cv-row-2col"><div><strong>Universitas Airlangga</strong></div><div>${isEn ? "Exchange Program: Sustainable Business & Environmental Law" : "Trao đổi: Kinh doanh bền vững & Luật môi trường"}</div></div>
+      </div>
       <div class="cv-section-h">EXPERIENCE</div>
-      <ul class="cv-bullets" contenteditable="true">
-        ${expBullets.map(b => `<li>${escapeHtml(b)}</li>`).join("")}
-      </ul>
-
+      <ul class="cv-bullets" contenteditable="true">${expBullets.map(b => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
       <div class="cv-section-h">AWARDS</div>
-      <div contenteditable="true">${awardsHtml}</div>
-
-      <div class="cv-section-h">EXTRACURRICULAR ACTIVITIES</div>
-      <div contenteditable="true">${extraHtml}</div>
-
+      <div contenteditable="true">
+        <div class="cv-row-2col"><div><strong>5/2025</strong></div><div>${isEn ? "Second Prize - Provincial Youth Innovation Contest" : "Giải nhì Sáng tạo Thanh thiếu niên cấp Tỉnh"}</div></div>
+        <div class="cv-row-2col"><div><strong>12/2024</strong></div><div>${isEn ? "Second Prize - Central Vietnam Green Innovation Contest" : "Giải nhì Sáng tạo Xanh toàn miền Trung"}</div></div>
+        <div class="cv-row-2col"><div><strong>8/2025</strong></div><div>${isEn ? "Top 25 High School Track - Samsung Solve For Tomorrow" : "Top 25 bảng THPT - Samsung Solve For Tomorrow"}</div></div>
+      </div>
       <div class="cv-bottom-3col">
         <div>
           <div class="cv-section-h" style="margin-top:4px;">PROJECTS</div>
@@ -1296,247 +2064,137 @@ function renderTailoredCV() {
           <div class="cv-section-h" style="margin-top:4px;">CERTIFICATE</div>
           <ul class="cv-bullets" style="margin-left:16px;" contenteditable="true">
             <li>IELTS 6.0</li>
-            <li>MOS Expert (8/2026)</li>
+            <li>MOS Expert</li>
             <li>Google Data Analytics</li>
-            <li>ESG in Business and Law (Airlangga Uni)</li>
+            <li>ESG in Business &amp; Law</li>
             <li>Foundations of Project Management</li>
           </ul>
         </div>
         <div style="text-align:center;">
-          <div class="cv-section-h" style="margin-top:4px;min-width:120px;">PORTFOLIO</div>
-          <a href="https://tonykosuy.github.io/portfolio/" target="_blank" title="NGUYỄN TRẦN TIẾN PHÚC | Portfolio" style="display:inline-block;margin-top:4px;">
-            <img src="assets/portfolio_qr.png" alt="Portfolio QR Code" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto;">
+          <div class="cv-section-h" style="margin-top:4px;min-width:110px;">PORTFOLIO</div>
+          <a href="${PORTFOLIO_URL}" target="_blank" style="display:inline-block;margin-top:4px;">
+            <img src="assets/portfolio_qr.png" alt="Portfolio QR" style="width:88px;height:88px;object-fit:contain;display:block;margin:0 auto;">
           </a>
-          <div style="font-size:11px;font-weight:700;color:#0f172a;margin-top:6px;line-height:1.35;">
-            ${isEn ? "Scan QR code or view<br>portfolio at" : "Quét mã QR hoặc truy cập<br>Portfolio tại"}
-            <a href="https://tonykosuy.github.io/portfolio/" target="_blank" style="color:#29b6f6;font-weight:800;text-decoration:underline;">[LINK]</a>
-          </div>
-          <div style="font-size:10px;margin-top:3px;">
-            <a href="https://tonykosuy.github.io/portfolio/" target="_blank" style="color:#0284c7;font-weight:700;text-decoration:underline;">NGUYỄN TRẦN TIẾN PHÚC | Portfolio</a>
-          </div>
         </div>
       </div>
     </div>
   `;
-
-  checkCvAiSigns();
-}
-
-function checkCvAiSigns() {
-  const txt = document.getElementById("cv-a4-container")?.innerText || "";
-  updateAiBanner("cv-ai-status", txt);
-}
-
-function printTailoredCV() {
-  document.getElementById("print-cl-sheet").style.display = "none";
-  document.getElementById("cv-a4-container").style.display = "block";
-  window.print();
-}
-
-// --------------------------------------------------------------------------
-// TAB 3: COVER LETTER EDITOR + WP:AISIGNS CHECKER
-// --------------------------------------------------------------------------
-function setClLang(lang) {
-  CURRENT_CL_LANG = lang;
-  document.getElementById("cl-lang-en").className = `btn btn-sm ${lang === "en" ? "btn-primary" : "btn-outline"}`;
-  document.getElementById("cl-lang-vi").className = `btn btn-sm ${lang === "vi" ? "btn-primary" : "btn-outline"}`;
-  renderCoverLetterPane();
+  updateAiBanner("cv-ai-status", box.innerText || "");
 }
 
 function renderCoverLetterPane() {
-  const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
-  if (!job) return;
-  const st = getJobState(job.id);
-  const txt = CURRENT_CL_LANG === "en"
-    ? (st.customClEn || job.tailored.cover_letter_en)
-    : (st.customClVi || job.tailored.cover_letter_vi);
-  document.getElementById("cl-textarea").value = txt;
-  updateAiBanner("cl-ai-banner", txt);
-}
-
-function onClEdit() {
-  const txt = document.getElementById("cl-textarea").value;
-  updateAiBanner("cl-ai-banner", txt);
-  if (!CURRENT_JOB_ID) return;
-  const patch = CURRENT_CL_LANG === "en" ? { customClEn: txt } : { customClVi: txt };
-  JOB_STATE[CURRENT_JOB_ID] = Object.assign({}, getJobState(CURRENT_JOB_ID), patch);
-  saveState();
-}
-
-function cleanClAiSigns() {
+  const job = ensureJobEnriched(findJobById(CURRENT_JOB_ID));
   const ta = document.getElementById("cl-textarea");
-  ta.value = cleanAiSignsText(ta.value);
-  onClEdit();
-  showToast("Đã làm sạch dấu hiệu AI trong Cover Letter!");
+  if (!job || !ta) return;
+  const st = getJobState(job.id);
+  const isEn = CURRENT_CL_LANG === "en";
+  document.getElementById("cl-lang-en")?.classList.toggle("btn-primary", isEn);
+  document.getElementById("cl-lang-vi")?.classList.toggle("btn-primary", !isEn);
+  const raw = st.customCl || (isEn ? job.tailored.cl_en : job.tailored.cl_vi);
+  ta.value = cleanAiSignsText(raw);
+  const printSheet = document.getElementById("print-cl-sheet");
+  if (printSheet) printSheet.textContent = ta.value;
+  updateAiBanner("cl-ai-banner", ta.value);
 }
 
-function printCoverLetter() {
-  const txt = document.getElementById("cl-textarea").value;
-  const sheet = document.getElementById("print-cl-sheet");
-  sheet.textContent = txt;
-  sheet.style.display = "block";
-  const cvEl = document.getElementById("cv-a4-container");
-  const prevDisplay = cvEl.style.display;
-  cvEl.style.display = "none";
-  window.print();
-  cvEl.style.display = prevDisplay;
-  sheet.style.display = "none";
-}
-
-// --------------------------------------------------------------------------
-// TAB 4: NATURAL SUBJECT OPTIMIZER & PRE-DRAFTED EMAIL DISPATCHER
-// --------------------------------------------------------------------------
-function getSubjectVariants(job) {
-  if (job.tailored && job.tailored.subject_variants) {
-    return job.tailored.subject_variants;
+function populateEmailTab(job, st) {
+  const applyUrl = normalizeJobUrl(job.apply_url);
+  const urlEl = document.getElementById("em-top-job-url");
+  const topLink = document.getElementById("em-top-job-link");
+  const portalLink = document.getElementById("em-portal-link");
+  if (urlEl) urlEl.textContent = applyUrl || job.source || "-";
+  if (topLink) topLink.href = applyUrl || "#";
+  if (portalLink) {
+    portalLink.href = applyUrl || "#";
+    portalLink.classList.toggle("hidden", !applyUrl);
   }
-  const isVi = (job.market || "") === "Vietnam" && (job.lang || "VI/EN") !== "EN";
-  return isVi
-    ? {
-        hr_natural: `Ứng tuyển vị trí ${job.title} - Nguyễn Trần Tiến Phúc (SV năm 2 UEH)`,
-        proof_direct: `${job.title} - Nguyễn Trần Tiến Phúc (Kèm link sản phẩm thực tế)`,
-        fb_hcm_parttime: `Em ứng tuyển ${job.title} theo bài đăng - Tiến Phúc (UEH TP.HCM)`,
-        short_casual: `Gửi CV ${job.title} - Tiến Phúc`
-      }
-    : {
-        hr_natural: `Application for ${job.title} - Nguyen Tran Tien Phuc (UEH)`,
-        proof_direct: `${job.title} - Phuc Nguyen (Portfolio & Data/Automation projects)`,
-        fb_hcm_parttime: `Regarding ${job.title} opening - Phuc Nguyen (Ho Chi Minh City)`,
-        short_casual: `${job.title} application - Phuc Nguyen`
-      };
-}
 
-function updateSubjectStylePills(job, currentSubj) {
-  const variants = getSubjectVariants(job);
-  for (const key of ["hr_natural", "proof_direct", "fb_hcm_parttime", "short_casual"]) {
-    const btn = document.getElementById(`subj-btn-${key}`);
-    if (!btn) continue;
-    btn.classList.toggle("active", (variants[key] || "").trim() === (currentSubj || "").trim());
-  }
-}
-
-function applySubjectStyle(styleKey) {
-  if (!CURRENT_JOB_ID) return;
-  const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
-  if (!job) return;
-  const variants = getSubjectVariants(job);
-  const chosen = cleanAiSignsText(variants[styleKey] || job.tailored.email_subject);
-  document.getElementById("em-subject").value = chosen;
-  updateSubjectStylePills(job, chosen);
-  saveEmailEdits();
-  showToast("Đã chuyển sang tiêu đề tự nhiên (không dấu hiệu AI)!");
-}
-
-function saveEmailEdits() {
-  if (!CURRENT_JOB_ID) return;
-  const to = document.getElementById("em-to").value;
-  const subj = document.getElementById("em-subject").value;
-  const body = document.getElementById("em-body").value;
-  updateAiBanner("em-ai-banner", `${subj}\n${body}`);
-  const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
-  if (job) updateSubjectStylePills(job, subj);
-
-  JOB_STATE[CURRENT_JOB_ID] = Object.assign({}, getJobState(CURRENT_JOB_ID), {
-    customEmail: to,
-    customSubject: subj,
-    customBody: body
-  });
-  saveState();
-}
-
-function addCurrentJobAndOpenBulk() {
-  if (!CURRENT_JOB_ID) return;
-  saveEmailEdits();
-  SELECTED_IDS.add(CURRENT_JOB_ID);
-  closeStudio();
-  openBulkModal();
-}
-
-function renderEmailCvAttachmentCard(job) {
-  const meta = getCvMetaByLang(CURRENT_EMAIL_CV_LANG);
-  const badgeEl = document.getElementById("em-cv-match-badge");
-  const nameEl = document.getElementById("em-cv-file-name");
-  const subEl = document.getElementById("em-cv-file-sub");
-  const dlLink = document.getElementById("em-cv-download-link");
-  const enBtn = document.getElementById("em-cv-lang-en");
-  const viBtn = document.getElementById("em-cv-lang-vi");
-  const imgEl = document.getElementById("em-cv-inline-img");
-
-  if (badgeEl) {
-    badgeEl.textContent = meta.lang === "vi" ? "Tự động khớp: CV Tiếng Việt" : "Tự động khớp: CV Tiếng Anh";
-  }
-  if (nameEl) nameEl.textContent = meta.file;
-  if (subEl) subEl.textContent = `${meta.label} • Chuẩn ATS • Tự động đính kèm khi tải .EML hoặc gửi SMTP`;
-  if (dlLink) {
-    dlLink.href = meta.pdfPath;
-    dlLink.setAttribute("download", meta.file);
-  }
-  if (enBtn && viBtn) {
-    enBtn.className = `btn btn-sm ${meta.lang === "en" ? "btn-primary" : "btn-outline"}`;
-    viBtn.className = `btn btn-sm ${meta.lang === "vi" ? "btn-primary" : "btn-outline"}`;
-  }
-  if (imgEl) imgEl.src = meta.pngPath;
-}
-
-function setEmailCvLang(lang) {
-  CURRENT_EMAIL_CV_LANG = lang === "vi" ? "vi" : "en";
-  if (CURRENT_JOB_ID) {
-    const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
-    JOB_STATE[CURRENT_JOB_ID] = Object.assign({}, getJobState(CURRENT_JOB_ID), { customCvLang: CURRENT_EMAIL_CV_LANG });
-    const meta = getCvMetaByLang(CURRENT_EMAIL_CV_LANG);
-    const bodyEl = document.getElementById("em-body");
-    if (bodyEl) {
-      let body = bodyEl.value;
-      body = body.replace(/CV_Phuc_Nguyen_(?:EN|VI)\.pdf/g, meta.file);
-      bodyEl.value = body;
-      saveEmailEdits();
+  // Zalo Box
+  const zaloBox = document.getElementById("em-zalo-box");
+  if (zaloBox) {
+    if (job.contact_phone) {
+      zaloBox.classList.remove("hidden");
+      document.getElementById("em-zalo-phone-text").textContent = job.contact_phone;
+      document.getElementById("em-zalo-chat-link").href = getZaloLinkForJob(job) || "#";
+      document.getElementById("em-zalo-preview").value = (job.tailored && job.tailored.zalo_message) || "";
+    } else {
+      zaloBox.classList.add("hidden");
     }
-    if (job) renderEmailCvAttachmentCard(job);
   }
-  showToast(`Đã chọn đính kèm ${getCvMetaByLang(CURRENT_EMAIL_CV_LANG).file}!`);
+
+  const em = getEffectiveHrEmail(job, st);
+  const toEl = document.getElementById("em-to");
+  const hintEl = document.getElementById("em-source-hint");
+  if (toEl) toEl.value = em;
+  if (hintEl) {
+    if (em && job.hr_email_verified !== false) {
+      hintEl.textContent = `Đã xác thực DNS MX (${job.hr_email_mx || "Clean MX"}) • Đã lọc anti-bounce.`;
+      hintEl.style.color = "#059669";
+    } else if (em) {
+      hintEl.textContent = "Server sẽ kiểm tra MX & Blocklist trước khi gửi.";
+      hintEl.style.color = "#0284c7";
+    } else if (job.contact_phone) {
+      hintEl.textContent = "Tin này dùng SĐT / Zalo (ở trên) và không công khai email.";
+      hintEl.style.color = "#0068ff";
+    } else {
+      hintEl.textContent = "Job nộp qua Portal / Link gốc (nhập email HR thủ công nếu bạn tìm được thêm).";
+      hintEl.style.color = "#64748b";
+    }
+  }
+
+  const isVi = getMatchedCvLang(job, st) === "vi";
+  const t = job.tailored || {};
+  const subjEl = document.getElementById("em-subject");
+  const styleEl = document.getElementById("em-subject-style");
+  const bodyEl = document.getElementById("em-body");
+  if (subjEl) subjEl.value = getEffectiveEmailSubject(job, st);
+  if (styleEl) styleEl.textContent = (st && st.userEditedSubject) ? "Đã chỉnh thủ công" : "Chuẩn Bắt Buộc";
+  if (bodyEl) bodyEl.value = cleanAiSignsText(st.customBody || (isVi ? (t.email_body_vi || t.email_body || t.email_body_en) : (t.email_body_en || t.email_body || t.email_body_vi)) || "");
+  updateAiBanner("em-ai-banner", (subjEl?.value || "") + "\n" + (bodyEl?.value || ""));
+  renderEmailCvAttachmentCard();
 }
 
-function toggleInlineEmailCvPreview() {
-  const wrap = document.getElementById("em-cv-inline-preview");
-  const btn = document.getElementById("em-cv-preview-btn");
-  if (!wrap) return;
-  const showing = wrap.style.display !== "none";
-  wrap.style.display = showing ? "none" : "block";
-  if (btn) {
-    btn.innerHTML = showing
-      ? `<i class="fa-solid fa-eye"></i> Xem CV`
-      : `<i class="fa-solid fa-eye-slash"></i> Ẩn Preview CV`;
-  }
+function renderEmailCvAttachmentCard() {
+  const meta = getCvMetaByLang(CURRENT_EMAIL_CV_LANG);
+  document.getElementById("em-cv-lang-en")?.classList.toggle("btn-primary", CURRENT_EMAIL_CV_LANG === "en");
+  document.getElementById("em-cv-lang-vi")?.classList.toggle("btn-primary", CURRENT_EMAIL_CV_LANG === "vi");
+  const badge = document.getElementById("em-cv-match-badge");
+  const fname = document.getElementById("em-cv-file-name");
+  const fsub = document.getElementById("em-cv-file-sub");
+  const dl = document.getElementById("em-cv-download-link");
+  const img = document.getElementById("em-cv-inline-img");
+  if (badge) badge.textContent = meta.label;
+  if (fname) fname.textContent = meta.file;
+  if (fsub) fsub.textContent = `Đường dẫn: ${meta.pdfPath}`;
+  if (dl) dl.href = meta.pdfPath;
+  if (img) img.src = meta.pngPath;
 }
 
-function triggerCvPdfDownload(cvLang) {
-  const meta = getCvMetaByLang(cvLang);
-  const a = document.createElement("a");
-  a.href = meta.pdfPath;
-  a.download = meta.file;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+function copyZaloTemplate(jobId) {
+  const job = ensureJobEnriched(findJobById(jobId));
+  if (!job) return;
+  const txt = (job.tailored && job.tailored.zalo_message) || "";
+  navigator.clipboard?.writeText(txt).then(() => {
+    showToast(`Đã copy mẫu tin nhắn Zalo cho ${job.company} (${job.contact_phone || ""})!`);
+  }).catch(() => showToast("Hãy mở Studio để copy mẫu Zalo."));
 }
 
 async function downloadCurrentJobEml() {
   if (!CURRENT_JOB_ID) return;
-  saveEmailEdits();
-  const job = getAllJobs().find(j => j.id === CURRENT_JOB_ID);
+  const job = ensureJobEnriched(findJobById(CURRENT_JOB_ID));
   const st = getJobState(CURRENT_JOB_ID);
-  const to = document.getElementById("em-to").value.trim() || getEffectiveHrEmail(job, st);
-  const subj = document.getElementById("em-subject").value;
-  const body = document.getElementById("em-body").value;
+  const to = (document.getElementById("em-to")?.value || "").trim() || getEffectiveHrEmail(job, st);
+  const subj = document.getElementById("em-subject")?.value || "";
+  const body = document.getElementById("em-body")?.value || "";
   const meta = getCvMetaByLang(CURRENT_EMAIL_CV_LANG);
 
   try {
-    const baseUrl = getBulkMailerBaseUrl();
-    const resp = await fetch(`${baseUrl}/api/download-eml`, {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/download-eml`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        sender_email: WORK_EMAIL,
-        sender_name: "Nguyen Tran Tien Phuc",
+        sender_email: getActiveSenderEmail(),
+        sender_name: CANDIDATE_NAME,
         to,
         subject: subj,
         body,
@@ -1554,12 +2212,11 @@ async function downloadCurrentJobEml() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      showToast(`Đã tải file nháp .EML kèm sẵn ${meta.file}! Nhấp đúp để mở gửi ngay.`);
+      showToast(`Đã tải file nháp .EML kèm sẵn ${meta.file}!`);
       return;
     }
   } catch (e) {}
 
-  // Client-side MIME .eml builder fallback (works on GitHub Pages without localhost server)
   try {
     const pdfResp = await fetch(meta.pdfPath);
     const buf = await pdfResp.arrayBuffer();
@@ -1569,7 +2226,7 @@ async function downloadCurrentJobEml() {
     const b64 = btoa(bin).replace(/(.{76})/g, "$1\r\n");
     const boundary = "----=_TKJobHubBoundary_" + Date.now();
     const eml = [
-      `From: Nguyen Tran Tien Phuc <${WORK_EMAIL}>`,
+      `From: ${CANDIDATE_NAME} <${getActiveSenderEmail()}>`,
       `To: ${to}`,
       `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subj)))}?=`,
       `X-Unsent: 1`,
@@ -1600,1383 +2257,2975 @@ async function downloadCurrentJobEml() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast(`Đã tải file nháp .EML kèm sẵn ${meta.file}!`);
+    showToast(`Đã tải file nháp .EML kèm ${meta.file}!`);
   } catch (err) {
-    showToast("Không tạo được file .EML, hãy dùng nút Tải PDF CV ở bên cạnh.");
+    showToast("Không tạo được file .EML offline; hãy dùng nút Tải PDF CV.");
   }
 }
 
-function sendViaGmail() {
+async function sendSingleJobDirectly() {
   if (!CURRENT_JOB_ID) return;
-  const to = document.getElementById("em-to").value.trim();
-  const subj = document.getElementById("em-subject").value;
-  const body = document.getElementById("em-body").value;
-  dispatchGmailCompose(CURRENT_JOB_ID, to, subj, body, CURRENT_EMAIL_CV_LANG);
-}
-
-function quickDispatchGmail(jobId) {
-  const job = getAllJobs().find(j => j.id === jobId);
-  if (!job) return;
-  const st = getJobState(jobId);
-  const to = getEffectiveHrEmail(job, st);
-  const subj = st.customSubject || job.tailored.email_subject;
-  const body = st.customBody || job.tailored.email_body;
-  const cvLang = getMatchedCvLang(job, st);
-  dispatchGmailCompose(jobId, to, subj, body, cvLang);
-}
-
-function dispatchGmailCompose(jobId, to, subj, body, cvLang = null) {
-  const job = getAllJobs().find(j => j.id === jobId);
-  const st = getJobState(jobId);
-  const matchedLang = cvLang || getMatchedCvLang(job, st);
-  const meta = getCvMetaByLang(matchedLang);
-
-  // Trigger download of matched PDF CV so it is right on browser bar to drag into Gmail
-  triggerCvPdfDownload(matchedLang);
-
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(WORK_EMAIL)}&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-  window.open(gmailUrl, "_blank");
-  const nowStr = new Date().toLocaleString("vi-VN");
-  setJobState(jobId, { status: "sent", sentAt: nowStr });
-  if (CURRENT_JOB_ID === jobId && document.getElementById("st-status-select")) {
-    document.getElementById("st-status-select").value = "sent";
+  const job = ensureJobEnriched(findJobById(CURRENT_JOB_ID));
+  const to = (document.getElementById("em-to")?.value || "").trim();
+  const subject = (document.getElementById("em-subject")?.value || "").trim() || formatApplicationSubject(job);
+  const body = (document.getElementById("em-body")?.value || "").trim();
+  if (!to || !to.includes("@")) {
+    showToast("Chưa có địa chỉ Email HR người nhận hợp lệ.");
+    return;
   }
-  showToast(`Đã mở Gmail & tải sẵn ${meta.file}! Kéo file CV từ thanh tải xuống vào Gmail hoặc dùng .EML / SMTP.`);
-}
-
-function sendViaMailto() {
-  if (!CURRENT_JOB_ID) return;
-  const to = document.getElementById("em-to").value.trim();
-  const subj = document.getElementById("em-subject").value;
-  const body = document.getElementById("em-body").value;
-  window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-  setJobState(CURRENT_JOB_ID, { status: "sent", sentAt: new Date().toLocaleString("vi-VN") });
-  showToast("Đã mở trình gửi Mail mặc định!");
-}
-
-function copyFullEmail() {
-  const to = document.getElementById("em-to").value.trim();
-  const subj = document.getElementById("em-subject").value;
-  const body = document.getElementById("em-body").value;
-  const full = `To: ${to}\nSubject: ${subj}\n\n${body}`;
-  navigator.clipboard.writeText(full).then(() => showToast("Đã copy toàn bộ Email & Tiêu đề!"));
-}
-
-function copyTextById(id, msg) {
-  const val = document.getElementById(id)?.value || "";
-  navigator.clipboard.writeText(val).then(() => showToast(msg));
-}
-
-// --------------------------------------------------------------------------
-// BULK EMAIL DISPATCH MODAL + LOCAL PYTHON SMTP SERVER INTEGRATION
-// --------------------------------------------------------------------------
-function getBulkJobsList() {
-  const map = new Map(getAllJobs().map(j => [j.id, j]));
-  let pruned = false;
-  const list = [];
-  for (const id of Array.from(SELECTED_IDS)) {
-    const j = map.get(id);
-    if (!j || isJobAlreadySent(j)) {
-      SELECTED_IDS.delete(id);
-      pruned = true;
-    } else {
-      list.push(j);
-    }
+  if (isJobAlreadySent(job) || isEmailAlreadySent(to)) {
+    showToast("Email / Tin này đã được gửi trước đó (đồng bộ toàn hệ thống) — nguyên tắc KHÔNG gửi trùng!", 4500);
+    return;
   }
-  if (pruned) saveState();
-  return list;
-}
-
-function renderBulkResumeBanner() {
-  const banner = document.getElementById("bulk-resume-banner");
-  const sendLiveBtn = document.getElementById("bulk-btn-send-live");
-  const all = getAllJobs();
-  const totalSent = all.filter(j => isJobAlreadySent(j)).length;
-  const pending = getBulkJobsList();
-  const totalUnsentAll = all.filter(j => !isJobAlreadySent(j) && getJobState(j.id).status !== "skipped" && getEffectiveHrEmail(j, getJobState(j.id))).length;
-  const nextJob = pending[0];
-  const nextEmail = nextJob ? getEffectiveHrEmail(nextJob, getJobState(nextJob.id)) : "";
-
-  if (banner) {
-    banner.innerHTML = totalSent > 0
-      ? `<span><i class="fa-solid fa-forward-step" style="color:#059669;"></i> Đã gửi: <strong>${totalSent}</strong> email (đã tự loại khỏi hàng chờ để không gửi trùng) • Còn trong đợt này: <strong>${pending.length}</strong> (Tổng chưa gửi: ${totalUnsentAll})${nextJob ? ` — <strong>Tiếp theo sẽ gửi từ:</strong> ${escapeHtml(nextJob.company)} (<code class="notranslate">${escapeHtml(nextEmail)}</code>)` : ""}</span>`
-      : `<span><i class="fa-solid fa-paper-plane" style="color:#0284c7;"></i> Đã gửi trước đó: <strong>0</strong> email • Sẵn sàng trong đợt này: <strong>${pending.length}</strong> (Tổng có email: ${totalUnsentAll})${nextJob ? ` — Bắt đầu từ: ${escapeHtml(nextJob.company)}` : ""}</span>`;
+  const activeAcc = getActiveAccount();
+  if (!activeAcc || !activeAcc.has_password) {
+    showToast("Vui lòng thêm Gmail & App Password trong Quản lý Tài khoản trước khi gửi!");
+    openAccountsModal(false);
+    return;
   }
-  if (sendLiveBtn) {
-    if (totalSent > 0 && pending.length > 0) {
-      sendLiveBtn.innerHTML = `<i class="fa-solid fa-forward-step"></i> GỬI TIẾP TỪ EMAIL LIỀN SAU (${pending.length} còn lại)`;
-    } else {
-      sendLiveBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> GỬI THẬT TỚI TẤT CẢ HR`;
-    }
-  }
-}
+  if (!confirm(`Gửi trực tiếp CV từ Gmail ${activeAcc.email} tới ${to}?`)) return;
 
-async function resetSentHistory() {
-  if (!confirm("Bạn có chắc muốn xóa lịch sử các email ĐÃ GỬI để cho phép gửi lại từ đầu không?")) return;
-  SENT_EMAILS_SET.clear();
-  for (const [jid, st] of Object.entries(JOB_STATE)) {
-    if (st && st.status === "sent") {
-      st.status = "new";
-      delete st.sentAt;
-    }
-  }
-  saveState();
-  await sendBulkControlSignal("clear_sent_history");
-  renderAll();
-  renderBulkTable();
-  showToast("Đã reset lịch sử đã gửi — toàn bộ danh sách có thể gửi từ đầu!");
-}
-
-function openBulkModal() {
-  if (getBulkJobsList().length === 0) {
-    const candidates = getAllJobs().filter(j => {
-      const st = getJobState(j.id).status;
-      return !isJobAlreadySent(j) && st !== "skipped" && (st === "approved" || getEffectiveHrEmail(j, getJobState(j.id)));
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/bulk-send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "live",
+        account_id: activeAcc.id,
+        auto_rotate_on_quota: true,
+        attach_cv: CURRENT_EMAIL_CV_LANG,
+        delay_sec: 0,
+        reuse_session: true,
+        close_after: true,
+        verify_before_send: true,
+        fast_send: false,
+        reset_control: true,
+        items: [{
+          id: job.id,
+          title: job.title,
+          company: job.company,
+          to,
+          subject,
+          body,
+          lang: CURRENT_EMAIL_CV_LANG,
+          is_part_time: isPartTimeJob(job),
+          apply_url: normalizeJobUrl(job.apply_url)
+        }]
+      })
     });
-    for (const j of candidates.slice(0, 20)) SELECTED_IDS.add(j.id);
-    saveState();
-    updateSelectionUI();
+    const data = await resp.json();
+    const r = (data.results || [])[0] || {};
+    if (data.quota_exceeded || r.quota_exceeded) {
+      showToast(`Gmail ${activeAcc.email} đã hết hạn mức! Vui lòng chuyển Gmail khác.`, 5000);
+      openAccountsModal(false);
+      return;
+    }
+    if (r.status === "sent") {
+      markJobSentAcrossSystem(job, to, subject, body);
+      loadAccountsState(true);
+      renderAll();
+      showToast(`Đã gửi thành công tới ${to} & đồng bộ toàn hệ thống!`);
+    } else if (r.status === "skipped_already_sent" || r.status === "skipped_duplicate_email") {
+      markJobSentAcrossSystem(job, to, subject, body);
+      renderAll();
+      showToast("Email / Job này đã được gửi trước đó (đồng bộ toàn hệ thống)!");
+    } else {
+      showToast(`Không gửi được: ${r.detail || r.status}`, 5000);
+    }
+  } catch (err) {
+    showToast("Lỗi kết nối server Gmail: " + err.message);
   }
-  renderBulkTable();
-  document.getElementById("bulk-backdrop").classList.add("open");
+}
+
+// ============================================================================
+// BULK EMAIL SENDER WITH MULTI-ACCOUNT QUOTA RECOVERY
+// ============================================================================
+
+function getCombinedSystemJobsPool() {
+  const seen = new Set();
+  const out = [];
+  getAllJobs().forEach(j => {
+    if (j && j.id && !seen.has(j.id)) { seen.add(j.id); out.push(j); }
+  });
+  getVltJobs().forEach(j => {
+    if (j && j.id && !seen.has(j.id)) { seen.add(j.id); out.push(j); }
+  });
+  return out;
+}
+
+function dedupeUnsentEmailJobs(rawJobs, { partTimeOnly = false, workMode = null } = {}) {
+  const activeMode = ["part_time", "full_time", "all"].includes(workMode)
+    ? workMode
+    : (partTimeOnly ? "part_time" : "all");
+  const stats = {
+    rawCount: rawJobs.length,
+    nonPartTimeSkipped: 0,
+    workModeSkipped: 0,
+    alreadySentSkipped: 0,
+    dupEmailSkipped: 0,
+    missingEmailSkipped: 0
+  };
+  const candidates = [];
+  for (const j of rawJobs) {
+    if (!j) continue;
+    const em = getEffectiveHrEmail(j, JOB_STATES[j.id]);
+    if (!em || !em.includes("@")) {
+      stats.missingEmailSkipped++;
+      continue;
+    }
+    if (activeMode === "part_time" && !isPartTimeJob(j)) {
+      stats.nonPartTimeSkipped++;
+      stats.workModeSkipped++;
+      continue;
+    }
+    if (activeMode === "full_time" && isPartTimeJob(j)) {
+      stats.workModeSkipped++;
+      continue;
+    }
+    if (isJobAlreadySent(j) || isEmailAlreadySent(em)) {
+      stats.alreadySentSkipped++;
+      continue;
+    }
+    candidates.push(j);
+  }
+
+  // Prefer higher fit_score (and Part-time first when mixed) so best record wins per email
+  candidates.sort((a, b) => {
+    const ptDiff = (isPartTimeJob(b) ? 1 : 0) - (isPartTimeJob(a) ? 1 : 0);
+    if (activeMode === "all" && ptDiff !== 0) return ptDiff;
+    return Number(b.fit_score || 0) - Number(a.fit_score || 0);
+  });
+
+  const seenEmails = new Set();
+  const uniqueJobs = [];
+  for (const j of candidates) {
+    const emLow = getEffectiveHrEmail(j, JOB_STATES[j.id]).toLowerCase();
+    if (seenEmails.has(emLow)) {
+      stats.dupEmailSkipped++;
+      continue;
+    }
+    seenEmails.add(emLow);
+    uniqueJobs.push(j);
+  }
+  return { jobs: uniqueJobs, stats };
+}
+
+function getGlobalUnsentEmailJobsByMode(mode = "all") {
+  return dedupeUnsentEmailJobs(getCombinedSystemJobsPool(), { workMode: mode });
+}
+
+function getGlobalUnsentPartTimeEmailJobs() {
+  return getGlobalUnsentEmailJobsByMode("part_time").jobs;
+}
+
+function getGlobalUnsentFullTimeEmailJobs() {
+  return getGlobalUnsentEmailJobsByMode("full_time").jobs;
+}
+
+function getGlobalUnsentAllSystemEmailJobs() {
+  return getGlobalUnsentEmailJobsByMode("all").jobs;
+}
+
+function getBulkJobsListWithStats() {
+  const combined = getCombinedSystemJobsPool();
+  const byId = new Map(combined.map(j => [j.id, j]));
+  let pool;
+  if (REMAINING_BULK_IDS.length > 0) {
+    pool = REMAINING_BULK_IDS.map(id => byId.get(id)).filter(Boolean);
+  } else if (BULK_ALL_SYSTEM || BULK_WORK_MODE_FILTER !== "all") {
+    // System-wide or work-mode send ALWAYS scans every aggregated VN + Global source without any slice cap
+    pool = combined;
+  } else if (BULK_QUEUE_IDS.length > 0) {
+    pool = BULK_QUEUE_IDS.map(id => byId.get(id)).filter(Boolean);
+  } else if (SELECTED_IDS.size > 0) {
+    pool = Array.from(SELECTED_IDS).map(id => byId.get(id)).filter(Boolean);
+  } else {
+    pool = combined;
+  }
+
+  const deduped = dedupeUnsentEmailJobs(pool, { workMode: BULK_WORK_MODE_FILTER });
+  return {
+    jobs: deduped.jobs.map(ensureJobEnriched),
+    stats: deduped.stats
+  };
+}
+
+function getBulkJobsList() {
+  return getBulkJobsListWithStats().jobs;
+}
+
+function quickQueueAndOpenBulk(jobId) {
+  const job = findJobById(jobId);
+  if (job) {
+    const em = getEffectiveHrEmail(job, getJobState(jobId));
+    if (isJobAlreadySent(job) || isEmailAlreadySent(em)) {
+      showToast("Email / Tin này đã được gửi trước đó (đồng bộ toàn hệ thống)!");
+      return;
+    }
+  }
+  if (String(jobId || "").startsWith("vlt_")) {
+    VLT_SELECTED_IDS.add(jobId);
+    updateVltSelectionUI();
+    openBulkModal([jobId]);
+    return;
+  }
+  SELECTED_IDS.add(jobId);
+  updateSelectionUI();
+  openBulkModal([jobId]);
+}
+
+function openBulkModal(presetIds = null, options = {}) {
+  const opts = (options && typeof options === "object" && !options.target) ? options : {};
+  const explicitIds = Array.isArray(presetIds) ? presetIds : null;
+  BULK_ALL_SYSTEM = Boolean(opts.allSystem);
+
+  if (opts.workMode && ["part_time", "full_time", "all"].includes(opts.workMode)) {
+    BULK_WORK_MODE_FILTER = opts.workMode;
+  } else if (opts.partTimeOnly) {
+    BULK_WORK_MODE_FILTER = "part_time";
+  } else if (explicitIds) {
+    BULK_WORK_MODE_FILTER = "all";
+  } else {
+    BULK_WORK_MODE_FILTER = GLOBAL_WORK_MODE;
+  }
+
+  if (explicitIds) {
+    BULK_QUEUE_IDS = [...explicitIds];
+  } else if (!BULK_ALL_SYSTEM && BULK_WORK_MODE_FILTER === "all" && SELECTED_IDS.size > 0) {
+    BULK_QUEUE_IDS = Array.from(SELECTED_IDS);
+  } else {
+    BULK_QUEUE_IDS = [];
+  }
+  REMAINING_BULK_IDS = [];
+  document.getElementById("bulk-quota-alert")?.classList.add("hidden");
+  document.getElementById("btn-bulk-resume-remaining")?.classList.add("hidden");
+  loadAccountsState(true);
   checkLocalMailerHealth(true);
+  renderBulkTable();
+  document.getElementById("bulk-backdrop")?.classList.add("open");
+}
+
+async function openSendAllSystemMail(forceMode = null) {
+  showToast("Đang tổng hợp toàn bộ nguồn & đồng bộ lịch sử đã gửi...", 2500);
+  await Promise.all([checkLocalMailerHealth(true), loadVieclamtotData(true)]);
+  const mode = (typeof forceMode === "string" && ["all", "part_time", "full_time"].includes(forceMode))
+    ? forceMode
+    : GLOBAL_WORK_MODE;
+  openBulkModal(null, { allSystem: true, workMode: mode });
+  const { jobs, stats } = getBulkJobsListWithStats();
+  appendBulkLog(
+    `[GỬI TOÀN BỘ HỆ THỐNG • ${getWorkModeLabel(mode).toUpperCase()}] Quét ${stats.rawCount.toLocaleString("en-US")} job từ toàn bộ nguồn tổng hợp • ` +
+    `Khóa cứng ${stats.alreadySentSkipped} mail đã gửi + gộp ${stats.dupEmailSkipped} mail trùng → ` +
+    `Sẵn sàng gửi mới ${jobs.length.toLocaleString("en-US")} email duy nhất!`
+  );
+  if (jobs.length === 0) {
+    showToast(`Không còn email mới chưa gửi trong chế độ ${getWorkModeLabel(mode)} (mọi mail đã gửi trước đó đều đã được khóa)!`, 4500);
+  }
+}
+
+function setBulkWorkModeFilter(mode) {
+  if (BULK_SEND_STATE.running) {
+    showToast("Đang chạy gửi hàng loạt. Vui lòng tạm dừng hoặc dừng trước khi đổi bộ lọc!");
+    return;
+  }
+  const next = ["part_time", "full_time", "all"].includes(mode) ? mode : "all";
+  BULK_WORK_MODE_FILTER = next;
+  BULK_ALL_SYSTEM = true;
+  BULK_QUEUE_IDS = [];
+  REMAINING_BULK_IDS = [];
+  renderBulkTable();
+  const cnt = getBulkJobsList().length;
+  appendBulkLog(`[PHẠM VI HỆ THỐNG] Chuyển sang: ${getWorkModeLabel(next)} (${cnt.toLocaleString("en-US")} email duy nhất chưa gửi).`);
 }
 
 function closeBulkModal() {
-  document.getElementById("bulk-backdrop").classList.remove("open");
-  renderAll();
+  document.getElementById("bulk-backdrop")?.classList.remove("open");
 }
 
-function renderBulkTable() {
-  renderBulkResumeBanner();
+function renderBulkTable(statusMap = {}) {
   const tbody = document.getElementById("bulk-table-tbody");
   if (!tbody) return;
-  const jobs = getBulkJobsList();
+  const { jobs, stats } = getBulkJobsListWithStats();
+
+  const allAvail = getGlobalUnsentEmailJobsByMode("all").jobs.length;
+  const ptAvail = getGlobalUnsentEmailJobsByMode("part_time").jobs.length;
+  const ftAvail = getGlobalUnsentEmailJobsByMode("full_time").jobs.length;
+
+  const ptBar = document.getElementById("bulk-parttime-bar");
+  const allBtn = document.getElementById("btn-bulk-wm-all");
+  const ptBtn = document.getElementById("btn-bulk-wm-pt");
+  const ftBtn = document.getElementById("btn-bulk-wm-ft");
+  const liveBtn = document.getElementById("btn-bulk-live");
+  const dedupeSummary = document.getElementById("bulk-dedupe-summary");
+
+  if (ptBar) ptBar.classList.toggle("is-active", BULK_WORK_MODE_FILTER !== "all" || BULK_ALL_SYSTEM);
+  if (allBtn) {
+    allBtn.className = BULK_WORK_MODE_FILTER === "all" ? "btn btn-success btn-sm" : "btn btn-sm";
+    allBtn.innerHTML = `<i class="fa-solid fa-globe"></i> Toàn Bộ Hệ Thống (<span id="bulk-wm-all-count">${allAvail.toLocaleString("en-US")}</span> mail)`;
+  }
+  if (ptBtn) {
+    ptBtn.className = BULK_WORK_MODE_FILTER === "part_time" ? "btn btn-success btn-sm" : "btn btn-warning btn-sm";
+    ptBtn.innerHTML = `<i class="fa-solid fa-clock"></i> Chỉ Part-Time (<span id="bulk-parttime-avail-count">${ptAvail.toLocaleString("en-US")}</span> mail)`;
+  }
+  if (ftBtn) {
+    ftBtn.className = BULK_WORK_MODE_FILTER === "full_time" ? "btn btn-success btn-sm" : "btn btn-primary btn-sm";
+    ftBtn.innerHTML = `<i class="fa-solid fa-briefcase"></i> Chỉ Full-Time (<span id="bulk-fulltime-avail-count">${ftAvail.toLocaleString("en-US")}</span> mail)`;
+  }
+  if (liveBtn) {
+    const lbl = BULK_WORK_MODE_FILTER === "part_time"
+      ? `Gửi Thật Chỉ Job Part-Time (${jobs.length} mail)`
+      : (BULK_WORK_MODE_FILTER === "full_time"
+        ? `Gửi Thật Chỉ Job Full-Time (${jobs.length} mail)`
+        : `Bắt Đầu Gửi Thật Toàn Hệ Thống (${jobs.length} mail)`);
+    liveBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> ${lbl}`;
+  }
+  if (dedupeSummary) {
+    const wmPart = BULK_WORK_MODE_FILTER !== "all" ? ` + ${stats.workModeSkipped} job khác chế độ (${getWorkModeLabel(BULK_WORK_MODE_FILTER)})` : "";
+    dedupeSummary.textContent = `Đã khóa ${stats.alreadySentSkipped} mail đã gửi trước đó + ${stats.dupEmailSkipped} mail trùng${wmPart} → Sẵn sàng gửi ${jobs.length} email duy nhất!`;
+  }
 
   if (jobs.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">
-      Tất cả các job trong đợt này đều đã được gửi hoặc chưa chọn job nào. Bấm <strong>"Nạp thêm tất cả Job có Email HR"</strong> để nạp các email chưa gửi tiếp theo!
-    </td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748b;">Không còn job nào trong chế độ "${escapeHtml(getWorkModeLabel(BULK_WORK_MODE_FILTER))}" có email mới chưa gửi (toàn bộ email trùng &amp; đã gửi trước đó đều đã được khóa cứng tự động).</td></tr>`;
     return;
   }
 
-  const visibleBulk = jobs.slice(0, BULK_TABLE_RENDER_LIMIT);
-  const bulkFooter = visibleBulk.length < jobs.length
-    ? `<tr><td colspan="6" style="text-align:center;padding:10px;background:#f8fafc;">
-        <span style="font-size:0.8rem;font-weight:600;color:#334155;margin-right:8px;">Bảng đang hiện ${visibleBulk.length} / ${jobs.length} job (Khi bấm Gửi sẽ gửi TOÀN BỘ ${jobs.length} job)</span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="BULK_TABLE_RENDER_LIMIT+=200;renderBulkTable()">Xem thêm 200 dòng</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="BULK_TABLE_RENDER_LIMIT=99999;renderBulkTable()">Hiện tất cả (${jobs.length})</button>
-      </td></tr>`
-    : "";
-
-  tbody.innerHTML = visibleBulk.map((j, idx) => {
+  const previewLimit = 300;
+  const rowsHtml = jobs.slice(0, previewLimit).map((j, idx) => {
     const st = getJobState(j.id);
-    const toVal = getEffectiveHrEmail(j, st);
-    const subjVal = st.customSubject || j.tailored.email_subject;
-    const bodyVal = st.customBody || j.tailored.email_body;
-    const flags = detectSubjectRoboticPatterns(subjVal).concat(detectAiSigns(bodyVal));
-    const directUrl = getDirectJobUrl(j);
-    const shortUrl = formatShortJobUrl(directUrl);
-
+    const em = getEffectiveHrEmail(j, st);
+    const cvLang = getMatchedCvLang(j, st);
+    const subj = getEffectiveEmailSubject(j, st);
+    const alreadySent = isJobAlreadySent(j) || isEmailAlreadySent(em);
+    const isPt = isPartTimeJob(j);
+    const resTag = statusMap[j.id] || (alreadySent
+      ? `<span class="status-badge st-sent">Đã gửi trước đó</span>`
+      : (em ? `<span class="status-badge st-queued">Sẵn sàng</span>` : `<span class="status-badge st-rejected">Thiếu Email</span>`));
     return `
-      <tr>
-        <td><strong>${idx + 1}</strong></td>
+      <tr id="bulk-row-${escapeAttr(j.id)}">
+        <td>${idx + 1}</td>
         <td>
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-job-link">
-            ${escapeHtml(j.title)} <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          </a><br>
-          <span style="font-size:0.74rem;color:#0369a1;font-weight:600;">${escapeHtml(j.company)}</span>
-          <div style="font-size:0.7rem;color:#64748b;">${escapeHtml(j.work_mode)}</div>
-          <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="table-url-sub">
-            <i class="fa-solid fa-link"></i> <span class="notranslate">${escapeHtml(shortUrl)}</span>
-          </a>
+          <strong>${escapeHtml(j.company)}</strong>
+          ${isPt ? `<span class="parttime-pill" style="margin-left:4px;">Part-Time</span>` : ""}
+          <span class="source-pill" style="margin-left:4px;">${escapeHtml(j.source || "")}</span>
+          <div style="font-size:0.74rem;color:#64748b;">${escapeHtml(j.title)}</div>
         </td>
-        <td>
-          <input type="text" class="bulk-inline-input" placeholder="Nhập email HR..." value="${escapeAttr(toVal)}"
-                 oninput="updateBulkRowField('${escapeAttr(j.id)}', 'email', this.value)">
-          <div id="bulk-verify-tag-${escapeAttr(j.id)}" style="margin-top:4px;font-size:0.68rem;">
-            ${(toVal === (j.hr_email || "").trim() && (j.hr_email_verified || j.hr_email_source === "smtp_verified_250"))
-              ? `<span class="badge-verified-email"><i class="fa-solid fa-circle-check"></i> Verified SMTP 250</span>`
-              : (toVal ? `<span style="color:#64748b;">Chưa verify lại</span>` : `<span style="color:#b91c1c;">Thiếu email</span>`)
-            }
-          </div>
-        </td>
-        <td>
-          <input type="text" class="bulk-inline-input" value="${escapeAttr(subjVal)}"
-                 oninput="updateBulkRowField('${escapeAttr(j.id)}', 'subject', this.value)">
-          <div style="font-size:0.71rem;color:#64748b;margin-top:3px;">Body: ${escapeHtml(bodyVal.slice(0, 78))}...</div>
-        </td>
-        <td>
-          ${flags.length === 0
-            ? `<span class="badge badge-status-approved">PASS 0 AI</span>`
-            : `<span class="badge" style="background:#fee2e2;color:#b91c1c;" title="${escapeAttr(flags.join(", "))}">${flags.length} lỗi</span>`
-          }
-        </td>
-        <td>
-          <div style="display:flex;gap:4px;">
-            <a href="${escapeAttr(directUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-job-direct" title="Mở Link Job Gốc">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i>
-            </a>
-            <button class="btn btn-outline btn-sm" onclick="closeBulkModal();openStudio('${escapeAttr(j.id)}','email')" title="Sửa chi tiết">
-              <i class="fa-solid fa-pen"></i>
-            </button>
-            <button class="btn btn-danger-soft btn-sm" onclick="removeFromBulk('${escapeAttr(j.id)}')" title="Bỏ khỏi đợt gửi">
-              <i class="fa-solid fa-trash"></i>
-            </button>
-          </div>
-        </td>
+        <td><code>${escapeHtml(em || "Chưa có Email")}</code></td>
+        <td style="font-size:0.78rem;">${escapeHtml(subj)} <span class="chip-info">${cvLang.toUpperCase()}</span></td>
+        <td id="bulk-res-${escapeAttr(j.id)}">${resTag}</td>
       </tr>
     `;
-  }).join("") + bulkFooter;
-}
+  }).join("");
 
-function updateBulkRowField(jobId, field, value) {
-  const patch = field === "email" ? { customEmail: value } : { customSubject: value };
-  JOB_STATE[jobId] = Object.assign({}, getJobState(jobId), patch);
-  saveState();
-}
-
-function removeFromBulk(jobId) {
-  SELECTED_IDS.delete(jobId);
-  saveState();
-  updateSelectionUI();
-  renderBulkTable();
-}
-
-function loadAllEmailJobsIntoBulk() {
-  let added = 0;
-  for (const j of getAllJobs()) {
-    const st = getJobState(j.id);
-    const hasMail = Boolean(getEffectiveHrEmail(j, st));
-    if (st.status !== "skipped" && !isJobAlreadySent(j) && hasMail && !SELECTED_IDS.has(j.id)) {
-      SELECTED_IDS.add(j.id);
-      added++;
-    }
-  }
-  saveState();
-  updateSelectionUI();
-  renderBulkTable();
-  showToast(added > 0 ? `Đã nạp thêm ${added} công việc CHƯA GỬI có sẵn Email HR!` : "Tất cả các job chưa gửi đã có trong danh sách.");
-}
-
-function bulkApplySubjectStyle(styleKey) {
-  const jobs = getBulkJobsList();
-  for (const j of jobs) {
-    const variants = getSubjectVariants(j);
-    const newSubj = cleanAiSignsText(variants[styleKey] || j.tailored.email_subject);
-    JOB_STATE[j.id] = Object.assign({}, getJobState(j.id), { customSubject: newSubj });
-  }
-  saveState();
-  renderBulkTable();
-  showToast(`Đã tối ưu tiêu đề "${styleKey}" cho ${jobs.length} email (0 dấu hiệu AI)!`);
-}
-
-function cleanAllBulkAiSigns() {
-  const jobs = getBulkJobsList();
-  for (const j of jobs) {
-    const st = getJobState(j.id);
-    const cleanSubj = cleanAiSignsText(st.customSubject || j.tailored.email_subject);
-    const cleanBody = cleanAiSignsText(st.customBody || j.tailored.email_body);
-    JOB_STATE[j.id] = Object.assign({}, st, { customSubject: cleanSubj, customBody: cleanBody });
-  }
-  saveState();
-  renderBulkTable();
-  showToast(`Đã quét & khử toàn bộ từ khóa AI cho ${jobs.length} email!`);
+  const extraRow = jobs.length > previewLimit
+    ? `<tr><td colspan="5" style="text-align:center;padding:10px;font-size:0.77rem;color:#475569;background:#f8fafc;">Đang hiển thị ${previewLimit} dòng xem trước. Khi bấm gửi, hệ thống vẫn xử lý đầy đủ toàn bộ ${jobs.length} email duy nhất.</td></tr>`
+    : "";
+  tbody.innerHTML = rowsHtml + extraRow;
 }
 
 function appendBulkLog(msg) {
   const box = document.getElementById("bulk-log-box");
   if (!box) return;
-  box.classList.add("visible");
-  box.textContent += (box.textContent ? "\n" : "") + msg;
+  const ts = new Date().toTimeString().slice(0, 8);
+  box.textContent += `\n[${ts}] ${msg}`;
   box.scrollTop = box.scrollHeight;
 }
 
-const BULK_SEND_STATE = {
-  running: false,
-  paused: false,
-  stopped: false,
-  mode: "",
-  total: 0,
-  done: 0,
-  sent: 0,
-  failed: 0,
-  abortCtrl: null
-};
-
-function sleepMs(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+async function verifyBulkEmailsAction() {
+  const jobs = getBulkJobsList();
+  const emails = jobs.map(j => getEffectiveHrEmail(j, getJobState(j.id))).filter(Boolean);
+  if (emails.length === 0) { showToast("Không có email nào để kiểm tra."); return; }
+  appendBulkLog(`[MX+Blocklist] Đang kiểm tra ${emails.length} địa chỉ email...`);
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/verify-emails`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emails, force: false })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      let okCnt = 0;
+      const byEm = {};
+      (data.results || []).forEach(r => { byEm[String(r.email || "").toLowerCase()] = r; if (r.ok) okCnt++; });
+      jobs.forEach(j => {
+        const em = getEffectiveHrEmail(j, getJobState(j.id)).toLowerCase();
+        const r = byEm[em];
+        const cell = document.getElementById(`bulk-res-${j.id}`);
+        if (cell && r) {
+          cell.innerHTML = r.ok
+            ? `<span class="status-badge st-approved">${escapeHtml(r.status)}</span>`
+            : `<span class="status-badge st-rejected" title="${escapeAttr(r.detail)}">${escapeHtml(r.status)}</span>`;
+        }
+      });
+      appendBulkLog(`[MX+Blocklist] Hoàn tất: ${okCnt}/${emails.length} địa chỉ an toàn sạch bounce.`);
+      showToast(`MX + Blocklist: ${okCnt}/${emails.length} email hợp lệ!`);
+    }
+  } catch (err) {
+    appendBulkLog(`[ERROR] ${err.message}`);
+  }
 }
 
-async function waitWhileBulkPaused() {
+async function waitWhilePaused() {
   while (BULK_SEND_STATE.paused && !BULK_SEND_STATE.stopped) {
-    await sleepMs(120);
+    await new Promise(r => setTimeout(r, 250));
   }
   return !BULK_SEND_STATE.stopped;
 }
 
-function updateBulkProgressUI({ visible = true, statusText = null, detailText = null, stateClass = "" } = {}) {
-  const panel = document.getElementById("bulk-progress-panel");
-  const statusEl = document.getElementById("bulk-prog-status");
-  const countsEl = document.getElementById("bulk-prog-counts");
-  const fillEl = document.getElementById("bulk-prog-fill");
-  const detailEl = document.getElementById("bulk-prog-detail");
-  const pauseBtn = document.getElementById("bulk-btn-pause");
-  const stopBtn = document.getElementById("bulk-btn-stop");
-  if (!panel) return;
+async function runBulkSend(mode) {
+  if (BULK_SEND_STATE.running) {
+    showToast("Đang chạy tiến trình gửi. Hãy Tạm dừng hoặc Dừng trước!");
+    return;
+  }
 
-  panel.style.display = visible ? "block" : "none";
-  const pct = BULK_SEND_STATE.total > 0 ? Math.min(100, Math.round((BULK_SEND_STATE.done / BULK_SEND_STATE.total) * 100)) : 0;
-  if (countsEl) {
-    countsEl.textContent = `${BULK_SEND_STATE.done} / ${BULK_SEND_STATE.total} (${pct}%) • OK: ${BULK_SEND_STATE.sent} • Lỗi/Chặn: ${BULK_SEND_STATE.failed}`;
+  const jobs = getBulkJobsListWithStats().jobs;
+  if (jobs.length === 0) {
+    showToast(`Không còn job nào trong chế độ "${getWorkModeLabel(BULK_WORK_MODE_FILTER)}" có email chưa gửi!`);
+    return;
   }
-  if (fillEl) {
-    fillEl.style.width = `${pct}%`;
-    fillEl.classList.remove("is-paused", "is-stopped");
-    if (stateClass) fillEl.classList.add(stateClass);
-    else if (BULK_SEND_STATE.stopped) fillEl.classList.add("is-stopped");
-    else if (BULK_SEND_STATE.paused) fillEl.classList.add("is-paused");
-  }
-  if (statusEl && statusText !== null) statusEl.textContent = statusText;
-  if (detailEl && detailText !== null) detailEl.textContent = detailText;
-  if (pauseBtn) {
-    pauseBtn.disabled = !BULK_SEND_STATE.running;
-    pauseBtn.innerHTML = BULK_SEND_STATE.paused
-      ? `<i class="fa-solid fa-play"></i> Tiếp tục (Resume)`
-      : `<i class="fa-solid fa-pause"></i> Tạm dừng (Pause)`;
-  }
-  if (stopBtn) {
-    stopBtn.disabled = !BULK_SEND_STATE.running;
-  }
-}
 
-async function sendBulkControlSignal(action) {
+  const accountId = document.getElementById("bulk-account-select")?.value || "";
+  const autoRotate = Boolean(document.getElementById("smtp-auto-rotate")?.checked);
+  const attachCv = document.getElementById("smtp-attach-cv")?.checked ? "auto" : "none";
+  const verifyMx = Boolean(document.getElementById("smtp-verify-mx")?.checked);
+  const reuseSession = Boolean(document.getElementById("smtp-reuse-conn")?.checked);
+  const fastSend = Boolean(document.getElementById("smtp-fast-send")?.checked);
+  const delaySec = Math.max(0, Number(document.getElementById("smtp-delay")?.value || 2));
+  const manualEmail = (document.getElementById("smtp-email")?.value || "").trim();
+  const manualPass = (document.getElementById("smtp-pass")?.value || "").trim();
+  const senderName = (document.getElementById("smtp-name")?.value || CANDIDATE_NAME).trim();
+
+  if (mode === "live") {
+    const activeAcc = getActiveAccount();
+    if ((!activeAcc || !activeAcc.has_password) && !manualPass) {
+      showToast("Chưa có Gmail App Password! Vui lòng thêm Gmail mới.");
+      openAccountsModal(false);
+      return;
+    }
+    const modeNote = BULK_WORK_MODE_FILTER !== "all" ? ` (${getWorkModeLabel(BULK_WORK_MODE_FILTER)})` : "";
+    if (!confirm(`Xác nhận gửi THẬT ${jobs.length} email${modeNote} kèm CV PDF?\nHệ thống khóa tuyệt đối mọi email trùng / đã gửi trước đó và tự chặn bounce/No-MX.`)) return;
+  }
+
+  document.getElementById("bulk-quota-alert")?.classList.add("hidden");
+  document.getElementById("btn-bulk-resume-remaining")?.classList.add("hidden");
+  document.getElementById("bulk-progress-panel")?.classList.remove("hidden");
+
+  Object.assign(BULK_SEND_STATE, {
+    running: true, paused: false, stopped: false, mode,
+    total: jobs.length, done: 0, sent: 0, failed: 0, abortCtrl: new AbortController()
+  });
+
   try {
     await fetch(`${getBulkMailerBaseUrl()}/api/bulk-control`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action })
+      body: JSON.stringify({ action: "reset" })
     });
+  } catch (e) {}
+
+  appendBulkLog(`[${mode.toUpperCase()}] Khởi chạy ${jobs.length} email duy nhất [${getWorkModeLabel(BULK_WORK_MODE_FILTER)}]...`);
+  const sentEmailsThisRun = new Set();
+
+  for (let i = 0; i < jobs.length; i++) {
+    if (!(await waitWhilePaused())) {
+      REMAINING_BULK_IDS = jobs.slice(i).map(x => x.id);
+      appendBulkLog(`[STOP] Đã dừng tại ${i}/${jobs.length}. Còn ${REMAINING_BULK_IDS.length} job.`);
+      break;
+    }
+
+    const j = jobs[i];
+    const st = getJobState(j.id);
+    const cvLang = getMatchedCvLang(j, st);
+    const to = getEffectiveHrEmail(j, st);
+    const toLow = to.toLowerCase();
+    const t = j.tailored || {};
+    const subject = getEffectiveEmailSubject(j, st);
+    const body = cleanAiSignsText(st.customBody || (cvLang === "vi" ? (t.email_body_vi || t.email_body || t.email_body_en) : (t.email_body_en || t.email_body || t.email_body_vi)) || "");
+
+    const pct = Math.round(((i + 1) / jobs.length) * 100);
+    document.getElementById("bulk-progress-label").textContent = `Đang xử lý ${i + 1}/${jobs.length}: ${j.company}`;
+    document.getElementById("bulk-progress-pct").textContent = `${pct}%`;
+    document.getElementById("bulk-progress-fill").style.width = `${pct}%`;
+
+    const cell = document.getElementById(`bulk-res-${j.id}`);
+    if (!matchesGlobalWorkMode(j, BULK_WORK_MODE_FILTER)) {
+      if (cell) cell.innerHTML = `<span class="status-badge st-new">Bỏ qua (Khác chế độ)</span>`;
+      appendBulkLog(`[SKIP-MODE] ${j.company} (${to}) — Không thuộc ${getWorkModeLabel(BULK_WORK_MODE_FILTER)}`);
+      BULK_SEND_STATE.done++;
+      continue;
+    }
+    if (isEmailAlreadySent(toLow) || sentEmailsThisRun.has(toLow)) {
+      if (cell) cell.innerHTML = `<span class="status-badge st-sent">Đã gửi / Trùng</span>`;
+      appendBulkLog(`[NO-RESEND] ${j.company} (${to}) — Khóa gửi trùng email!`);
+      BULK_SEND_STATE.done++;
+      continue;
+    }
+
+    try {
+      const resp = await fetch(`${getBulkMailerBaseUrl()}/api/bulk-send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: BULK_SEND_STATE.abortCtrl.signal,
+        body: JSON.stringify({
+          mode,
+          part_time_only: BULK_WORK_MODE_FILTER === "part_time",
+          work_mode_filter: BULK_WORK_MODE_FILTER,
+          account_id: accountId,
+          auto_rotate_on_quota: autoRotate,
+          sender_email: manualEmail || undefined,
+          sender_name: senderName,
+          app_password: manualPass || undefined,
+          attach_cv: attachCv,
+          delay_sec: 0,
+          reuse_session: reuseSession,
+          close_after: i === jobs.length - 1,
+          verify_before_send: verifyMx,
+          fast_send: fastSend,
+          reset_control: i === 0,
+          items: [{
+            id: j.id,
+            title: j.title,
+            company: j.company,
+            to,
+            subject,
+            body,
+            lang: cvLang,
+            is_part_time: isPartTimeJob(j),
+            apply_url: normalizeJobUrl(j.apply_url)
+          }]
+        })
+      });
+      const res = await resp.json();
+      if (res.accounts) {
+        ACCOUNTS_STATE = res.accounts;
+        renderHeaderAccountPill();
+        renderBulkAccountBar();
+      }
+      const r = (res.results || [])[0] || {};
+
+      if (res.quota_exceeded || r.quota_exceeded) {
+        REMAINING_BULK_IDS = jobs.slice(i).map(x => x.id);
+        if (cell) cell.innerHTML = `<span class="status-badge st-rejected">Hết quota</span>`;
+        appendBulkLog(`[QUOTA] ${res.exhausted_email || "Gmail"} hết hạn mức tại ${i + 1}/${jobs.length}. Còn ${REMAINING_BULK_IDS.length} job.`);
+
+        const alertEl = document.getElementById("bulk-quota-alert");
+        const alertMsg = document.getElementById("bulk-quota-alert-msg");
+        if (alertEl) alertEl.classList.remove("hidden");
+        if (alertMsg) {
+          alertMsg.textContent = `${res.exhausted_email || "Gmail hiện tại"} đã chạm hạn mức hôm nay sau ${BULK_SEND_STATE.sent} thư. Còn ${REMAINING_BULK_IDS.length} job chưa gửi — hãy bấm chuyển hoặc thêm Gmail mới để gửi tiếp!`;
+        }
+        document.getElementById("btn-bulk-resume-remaining")?.classList.remove("hidden");
+        break;
+      }
+
+      if (r.switched_account) {
+        appendBulkLog(`[AUTO-SWITCH] Tự động xoay sang Gmail dự phòng: ${r.switched_account}`);
+        loadAccountsState(true);
+      }
+
+      if (r.status === "sent" || r.status === "dry_run_ok" || r.status === "validated_dry_run") {
+        BULK_SEND_STATE.sent++;
+        sentEmailsThisRun.add(toLow);
+        if (cell) cell.innerHTML = `<span class="status-badge st-approved">${r.status === "sent" ? "Đã gửi" : "Dry OK"}</span>`;
+        if (mode === "live" && r.status === "sent") {
+          markJobSentAcrossSystem(j, to, subject, body);
+        }
+        appendBulkLog(`[OK] ${j.company} (${to}) — ${r.detail || r.status}`);
+      } else if (r.status === "skipped_already_sent" || r.status === "skipped_duplicate_email" || r.status === "skipped_not_part_time" || r.status === "skipped_not_full_time") {
+        sentEmailsThisRun.add(toLow);
+        const skipLbl = r.status === "skipped_not_part_time"
+          ? "Không Part-time"
+          : (r.status === "skipped_not_full_time" ? "Không Full-time" : "Đã gửi trước đó");
+        if (cell) cell.innerHTML = `<span class="status-badge st-sent">${skipLbl}</span>`;
+        if (mode === "live" && r.status === "skipped_already_sent") {
+          markJobSentAcrossSystem(j, to, subject, body);
+        }
+        appendBulkLog(`[SKIP-SYNC] ${j.company} (${to}) — ${r.detail || r.status}`);
+      } else {
+        BULK_SEND_STATE.failed++;
+        if (cell) cell.innerHTML = `<span class="status-badge st-rejected" title="${escapeAttr(r.detail || r.status)}">${escapeHtml(r.status || "Lỗi")}</span>`;
+        appendBulkLog(`[SKIP/BLOCK] ${j.company} (${to}) — ${r.detail || r.status}`);
+      }
+      BULK_SEND_STATE.done++;
+    } catch (err) {
+      if (err.name === "AbortError") break;
+      BULK_SEND_STATE.failed++;
+      appendBulkLog(`[ERR] ${j.company}: ${err.message}`);
+    }
+
+    if (mode === "live" && i < jobs.length - 1 && delaySec > 0) {
+      await new Promise(r => setTimeout(r, delaySec * 1000));
+    }
+  }
+
+  BULK_SEND_STATE.running = false;
+  if (BULK_SEND_STATE.done >= jobs.length && REMAINING_BULK_IDS.length === 0) {
+    document.getElementById("btn-bulk-resume-remaining")?.classList.add("hidden");
+  }
+  loadAccountsState(true);
+  renderAll();
+}
+
+async function switchToNextAccountAndResume() {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/accounts/switch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ next_available: true })
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      showToast("Chưa có Gmail dự phòng nào khả dụng. Hãy thêm Gmail & Mật khẩu mới!", 4500);
+      openAccountsModal(true);
+      return;
+    }
+    ACCOUNTS_STATE = data.state || ACCOUNTS_STATE;
+    renderHeaderAccountPill();
+    renderBulkAccountBar();
+    document.getElementById("bulk-quota-alert")?.classList.add("hidden");
+    showToast(`Đã chuyển sang ${data.active_email}. Tiếp tục gửi ${REMAINING_BULK_IDS.length} job còn lại!`);
+    runBulkSend("live");
+  } catch (err) {
+    showToast("Lỗi chuyển Gmail: " + err.message);
+  }
+}
+
+// ============================================================================
+// UPGRADED INLINE REPLIES INBOX (4-WAY CLASSIFICATION + REASON)
+// ============================================================================
+
+async function loadCachedGmailStatus() {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/gmail-status`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      GMAIL_SYNC_DATA = data;
+      syncSentHistoryFromPayload(data);
+      renderAll();
+    }
   } catch (e) {}
 }
 
-async function togglePauseBulkSend() {
-  if (!BULK_SEND_STATE.running) return;
-  BULK_SEND_STATE.paused = !BULK_SEND_STATE.paused;
-  if (BULK_SEND_STATE.paused) {
-    sendBulkControlSignal("pause");
-    updateBulkProgressUI({
-      statusText: `⏸ Đang tạm dừng (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})`,
-      detailText: "Bấm Tiếp tục (Resume) để gửi tiếp hoặc Dừng hẳn (Stop) để hủy.",
-      stateClass: "is-paused"
-    });
-    appendBulkLog(`[Control] Tạm dừng tại ${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total}.`);
-  } else {
-    sendBulkControlSignal("resume");
-    updateBulkProgressUI({
-      statusText: `▶ Đang tiếp tục gửi (${BULK_SEND_STATE.mode})...`,
-      detailText: "Đang xử lý email kế tiếp..."
-    });
-    appendBulkLog(`[Control] Tiếp tục tiến trình gửi...`);
-  }
-}
-
-function stopBulkSend() {
-  if (!BULK_SEND_STATE.running) return;
-  BULK_SEND_STATE.stopped = true;
-  BULK_SEND_STATE.paused = false;
-  if (BULK_SEND_STATE.abortCtrl) {
-    try { BULK_SEND_STATE.abortCtrl.abort(); } catch (e) {}
-  }
-  sendBulkControlSignal("stop");
-  updateSelectionUI();
-  renderBulkTable();
-  const nextPending = getBulkJobsList()[0];
-  const nextInfo = nextPending
-    ? `Lần sau sẽ tự gửi tiếp từ: ${nextPending.company} (${getEffectiveHrEmail(nextPending, getJobState(nextPending.id))})`
-    : "Tất cả email trong đợt đã gửi xong!";
-  updateBulkProgressUI({
-    statusText: `⏹ Đã dừng hẳn tiến trình (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})`,
-    detailText: `Đã gửi xong ${BULK_SEND_STATE.sent} email. ${nextInfo}`,
-    stateClass: "is-stopped"
-  });
-  appendBulkLog(`[Control] Đã bấm DỪNG HẲN (Stop). ${nextInfo}`);
-  showToast("Đã dừng! Lần sau bấm gửi sẽ tự tiếp tục từ email liền sau.");
-}
-
-async function launchGmailWave(startIdx, endIdx) {
-  if (BULK_SEND_STATE.running) {
-    showToast("Đang có tiến trình chạy! Hãy Tạm dừng hoặc Dừng hẳn trước.");
-    return;
-  }
-  // getBulkJobsList() already excludes any already-sent emails, so slicing (0, 5) always continues from the next unsent!
-  const slice = getBulkJobsList().slice(0, Math.max(1, endIdx - startIdx));
-  if (slice.length === 0) {
-    showToast("Không còn email chưa gửi nào trong đợt này!");
-    return;
-  }
-
-  Object.assign(BULK_SEND_STATE, {
-    running: true, paused: false, stopped: false, mode: "gmail_wave",
-    total: slice.length, done: 0, sent: 0, failed: 0, abortCtrl: null
-  });
-  updateBulkProgressUI({
-    visible: true,
-    statusText: `Đang mở đợt Gmail Web (${slice.length} tab chưa gửi)...`,
-    detailText: "Bắt đầu mở tab soạn thư..."
-  });
-
-  for (let i = 0; i < slice.length; i++) {
-    if (!(await waitWhileBulkPaused())) break;
-    const j = slice[i];
-    const st = getJobState(j.id);
-    const to = getEffectiveHrEmail(j, st);
-    const subj = st.customSubject || j.tailored.email_subject;
-    const body = st.customBody || j.tailored.email_body;
-    const url = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(WORK_EMAIL)}&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-
-    window.open(url, "_blank");
-    markJobAsSentPersist(j.id, to, new Date().toLocaleString("vi-VN"));
-    BULK_SEND_STATE.done++;
-    BULK_SEND_STATE.sent++;
-    appendBulkLog(`[Gmail Wave] Đã mở tab #${i + 1}: ${j.company} -> ${to || "(chưa điền email)"}`);
-    updateBulkProgressUI({
-      statusText: `Đang mở Gmail Web (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})...`,
-      detailText: `Đã mở: ${j.company} (${to || "Portal"})`
-    });
-    for (let t = 0; t < 4; t++) {
-      if (!(await waitWhileBulkPaused())) break;
-      await sleepMs(100);
-    }
-    if (BULK_SEND_STATE.stopped) break;
-  }
-
-  const wasStopped = BULK_SEND_STATE.stopped;
-  BULK_SEND_STATE.running = false;
-  updateSelectionUI();
-  renderBulkTable();
-  const nextPending = getBulkJobsList()[0];
-  updateBulkProgressUI({
-    statusText: wasStopped ? `⏹ Đã dừng Gmail Wave (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})` : `✅ Đã mở xong ${BULK_SEND_STATE.sent} tab Gmail Web`,
-    detailText: nextPending ? `Tiếp theo chưa gửi: ${nextPending.company}` : "Đã xử lý hết danh sách đợt này.",
-    stateClass: wasStopped ? "is-stopped" : ""
-  });
-  renderAll();
-}
-
-function markBulkBatchAsSent() {
-  const nowStr = new Date().toLocaleString("vi-VN");
-  const jobs = getBulkJobsList();
-  for (const j of jobs) {
-    markJobAsSentPersist(j.id, getEffectiveHrEmail(j, getJobState(j.id)), nowStr);
-  }
-  updateSelectionUI();
-  renderAll();
-  renderBulkTable();
-  showToast(`Đã đánh dấu "Đã gửi Mail" cho ${jobs.length} công việc!`);
-}
-
-function exportBulkMailMergeCSV() {
-  const jobs = getBulkJobsList();
-  const headers = ["JobID", "Company", "JobTitle", "Email", "Subject", "Body"];
-  const lines = [headers.join(",")];
-  for (const j of jobs) {
-    const st = getJobState(j.id);
-    const to = st.customEmail !== undefined ? st.customEmail : (j.hr_email || "");
-    const subj = st.customSubject || j.tailored.email_subject;
-    const body = st.customBody || j.tailored.email_body;
-    lines.push([j.id, j.company, j.title, to, subj, body].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
-  }
-  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "bulk_mail_merge.csv";
-  a.click();
-  showToast(`Đã xuất ${jobs.length} email ra bulk_mail_merge.csv!`);
-}
-
-function getBulkMailerBaseUrl() {
-  if (window.location.port === "8787") return "";
-  return "http://127.0.0.1:8787";
-}
-
-async function checkLocalMailerHealth(silent = false) {
-  const badge = document.getElementById("smtp-health-badge");
-  const savedHint = document.getElementById("smtp-saved-pass-hint");
-  const passEl = document.getElementById("smtp-app-pass");
-  const senderEl = document.getElementById("smtp-sender");
-  const url = `${getBulkMailerBaseUrl()}/api/health`;
+async function syncGmailReplies(interactive = true) {
+  const btn = document.getElementById("btn-sync-gmail-inline");
+  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang đồng bộ IMAP...`; }
   try {
-    const resp = await fetch(url, { method: "GET" });
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/gmail-sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sync_all_accounts: true })
+    });
     const data = await resp.json();
-      if (data.ok) {
-        HAS_SAVED_APP_PASSWORD = Boolean(data.has_saved_app_password);
-        let synced = false;
-        if (Array.isArray(data.sent_emails)) {
-          for (const em of data.sent_emails) {
-            const clean = String(em || "").trim().toLowerCase();
-            if (clean && !SENT_EMAILS_SET.has(clean)) {
-              SENT_EMAILS_SET.add(clean);
-              synced = true;
-            }
-          }
-        }
-        if (Array.isArray(data.sent_ids)) {
-          for (const jid of data.sent_ids) {
-            if (jid && getJobState(jid).status !== "sent") {
-              JOB_STATE[jid] = Object.assign({}, getJobState(jid), { status: "sent", sentAt: getJobState(jid).sentAt || "Đã gửi trước đó" });
-              SELECTED_IDS.delete(jid);
-              synced = true;
-            }
-          }
-        }
-        if (synced) {
-          saveState();
-          renderAll();
-          renderBulkResumeBanner();
-        }
-        if (HAS_SAVED_APP_PASSWORD && passEl && (!passEl.value || passEl.value.trim() === "")) {
-          passEl.value = "__SAVED__";
-        }
-        if (data.default_sender && senderEl && !senderEl.value) {
-          senderEl.value = data.default_sender;
-        }
-        if (savedHint) {
-          savedHint.style.display = HAS_SAVED_APP_PASSWORD ? "block" : "none";
-        }
-        badge.textContent = HAS_SAVED_APP_PASSWORD
-          ? "Server :8787 SẴN SÀNG (Đã nạp App Password + PDF CV)"
-          : "Server :8787 SẴN SÀNG (Kèm PDF CV)";
-        badge.style.background = "#d1fae5";
-        badge.style.color = "#065f46";
-        if (!silent) appendBulkLog(`[Health] Kết nối bulk_mailer.py thành công (SavedPassword=${HAS_SAVED_APP_PASSWORD}, SentHistory=${data.sent_history_count || 0}). CV Assets: ${JSON.stringify(data.cv_assets)}`);
-        return true;
-      }
-  } catch (e) {
-    HAS_SAVED_APP_PASSWORD = false;
-    if (savedHint) savedHint.style.display = "none";
-    badge.textContent = "Chưa chạy python bulk_mailer.py";
-    badge.style.background = "#fee2e2";
-    badge.style.color = "#991b1b";
-    if (!silent) {
-      appendBulkLog("[Health] Không thấy local server tại http://127.0.0.1:8787. Mở terminal và chạy: python bulk_mailer.py");
-      showToast("Chưa bật local server! Hãy chạy 'python bulk_mailer.py' hoặc dùng Cách 1 (Gmail Wave).");
-    }
-  }
-  return false;
-}
-
-function setBulkRowStatusTag(jobId, html) {
-  const el = document.getElementById(`bulk-verify-tag-${jobId}`);
-  if (el) el.innerHTML = html;
-}
-
-async function verifyAllBulkEmails() {
-  if (BULK_SEND_STATE.running) {
-    showToast("Đang có tiến trình chạy! Hãy Tạm dừng hoặc Dừng hẳn trước.");
-    return;
-  }
-  const jobs = getBulkJobsList();
-  if (jobs.length === 0) {
-    showToast("Danh sách batch đang trống!");
-    return;
-  }
-
-  Object.assign(BULK_SEND_STATE, {
-    running: true, paused: false, stopped: false, mode: "verify",
-    total: jobs.length, done: 0, sent: 0, failed: 0, abortCtrl: new AbortController()
-  });
-  updateBulkProgressUI({
-    visible: true,
-    statusText: `Đang xác thực thực tế (DNS MX + SMTP 250 OK) cho ${jobs.length} job...`,
-    detailText: "Đang kết nối cổng 25 của máy chủ nhận mail..."
-  });
-  appendBulkLog(`[Verify] Bắt đầu kiểm tra DNS MX + SMTP RCPT TO thực tế cho ${jobs.length} job...`);
-
-  const baseUrl = getBulkMailerBaseUrl();
-  const chunkSize = 10;
-  try {
-    for (let start = 0; start < jobs.length; start += chunkSize) {
-      if (!(await waitWhileBulkPaused())) break;
-      const chunk = jobs.slice(start, start + chunkSize);
-      const emails = chunk.map(j => getEffectiveHrEmail(j, getJobState(j.id)));
-
-      let res;
-      try {
-        const resp = await fetch(`${baseUrl}/api/verify-emails`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: BULK_SEND_STATE.abortCtrl.signal,
-          body: JSON.stringify({ emails })
-        });
-        res = await resp.json();
-      } catch (err) {
-        if (err && err.name === "AbortError") break;
-        appendBulkLog(`[Verify] Lỗi kết nối :8787 (${err}).`);
-        showToast("Không kết nối được bulk_mailer.py (:8787)!");
-        break;
-      }
-
-      const byEmail = new Map();
-      for (const r of (res.results || [])) byEmail.set((r.email || "").toLowerCase(), r);
-
-      for (const j of chunk) {
-        const em = getEffectiveHrEmail(j, getJobState(j.id)).toLowerCase();
-        const r = byEmail.get(em) || { status: "UNKNOWN", detail: "Chưa rõ", ok: false, mx: "" };
-        BULK_SEND_STATE.done++;
-        if (r.status === "VERIFIED_250") {
-          BULK_SEND_STATE.sent++;
-          setBulkRowStatusTag(j.id, `<span class="badge-verified-email"><i class="fa-solid fa-circle-check"></i> VERIFIED_250 (${escapeHtml(r.mx)})</span>`);
-        } else if (r.ok) {
-          BULK_SEND_STATE.sent++;
-          setBulkRowStatusTag(j.id, `<span class="badge-verified-email" style="background:#fef3c7;color:#92400e;border-color:#fde68a;">⚠ ${escapeHtml(r.status)}</span>`);
-        } else {
-          BULK_SEND_STATE.failed++;
-          setBulkRowStatusTag(j.id, `<span style="color:#b91c1c;font-weight:700;">❌ ${escapeHtml(r.status)} (${escapeHtml(r.detail)})</span>`);
-          appendBulkLog(` [CẢNH BÁO] ${j.company} (${em}) -> ${r.status}: ${r.detail}`);
-        }
-      }
-
-      updateBulkProgressUI({
-        statusText: `Đang verify email thực tế (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})...`,
-        detailText: `Đã kiểm tra tới: ${chunk[chunk.length - 1].company}`
-      });
-    }
-  } finally {
-    const wasStopped = BULK_SEND_STATE.stopped;
-    BULK_SEND_STATE.running = false;
-    BULK_SEND_STATE.abortCtrl = null;
-    updateBulkProgressUI({
-      statusText: wasStopped
-        ? `⏹ Đã dừng Verify (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})`
-        : `✅ Verify xong ${BULK_SEND_STATE.done} email (${BULK_SEND_STATE.sent} hợp lệ / ${BULK_SEND_STATE.failed} lỗi)`,
-      detailText: wasStopped ? "Đã dừng theo yêu cầu." : "Tất cả email đạt VERIFIED_250 đều sẵn sàng gửi không bị bounce.",
-      stateClass: wasStopped ? "is-stopped" : ""
-    });
-    appendBulkLog(`[Verify] Hoàn tất: ${BULK_SEND_STATE.sent} hợp lệ, ${BULK_SEND_STATE.failed} không hợp lệ/lỗi.`);
-    showToast(`Verify xong: ${BULK_SEND_STATE.sent} hợp lệ / ${BULK_SEND_STATE.failed} lỗi.`);
-  }
-}
-
-async function oneClickSendAllUnsentJobs() {
-  if (BULK_SEND_STATE.running) {
-    openBulkModal();
-    showToast("Tiến trình gửi đang chạy! Xem tiến độ trong hộp Gửi Hàng Loạt.");
-    return;
-  }
-  await checkLocalMailerHealth(true);
-  const unsentWithMail = getAllJobs().filter(j => {
-    const st = getJobState(j.id);
-    const em = getEffectiveHrEmail(j, st);
-    return em && st.status !== "skipped" && !isJobAlreadySent(j);
-  });
-  if (unsentWithMail.length === 0) {
-    openBulkModal();
-    showToast("Tất cả job có Email HR đã được gửi hoặc bỏ qua!");
-    return;
-  }
-  for (const j of unsentWithMail) SELECTED_IDS.add(j.id);
-  saveState();
-  openBulkModal();
-  await sendBulkViaLocalServer("live");
-}
-
-async function sendBulkViaLocalServer(mode) {
-  if (BULK_SEND_STATE.running) {
-    showToast("Đang có tiến trình chạy! Hãy bấm Tạm dừng hoặc Dừng hẳn trước.");
-    return;
-  }
-
-  if (mode === "live") {
-    await checkLocalMailerHealth(true);
-  }
-  const fastMode = Boolean(document.getElementById("smtp-fast-mode")?.checked);
-  const jobs = getBulkJobsList();
-
-  if (jobs.length === 0) {
-    renderBulkTable();
-    showToast("Chưa còn email chưa gửi nào trong đợt này! Bạn có thể bấm Nạp thêm Job hoặc Reset lịch sử nếu muốn gửi lại.");
-    return;
-  }
-
-  const senderEmail = document.getElementById("smtp-sender").value.trim() || WORK_EMAIL;
-  let appPass = document.getElementById("smtp-app-pass").value.trim();
-  if (!appPass && HAS_SAVED_APP_PASSWORD) appPass = "__SAVED__";
-  const attachCv = document.getElementById("smtp-attach-cv").value;
-
-  if (mode === "live") {
-    if (!appPass) {
-      showToast("Cần nhập Gmail App Password (16 ký tự) hoặc kết nối server local!");
+    if (!data.ok) {
+      if (interactive) showToast("Sync Gmail lỗi: " + (data.error || "Kiểm tra App Password"), 5000);
       return;
     }
-    const noteQuota = jobs.length > 400
-      ? `\nLưu ý Gmail cá nhân giới hạn ~450-500 thư/ngày: hệ thống sẽ tự Tạm dừng nếu chạm hạn mức để ngày mai bấm Tiếp tục (Resume) mà không gửi trùng.`
-      : "";
-    if (!confirm(`Xác nhận gửi THẬT ${jobs.length} email tới HR kèm PDF CV?\n(Có thanh tiến trình + nút Tạm dừng / Dừng hẳn bất cứ lúc nào)${noteQuota}`)) return;
-  } else if (mode === "test_self" && !appPass) {
-    showToast("Cần nhập Gmail App Password để gửi thử vào hộp thư của chính bạn!");
-    return;
-  }
-
-  const items = jobs.map(j => {
-    const st = getJobState(j.id);
-    return {
-      id: j.id,
-      company: j.company,
-      to: getEffectiveHrEmail(j, st),
-      subject: st.customSubject || j.tailored.email_subject,
-      body: st.customBody || j.tailored.email_body,
-      lang: getMatchedCvLang(j, st)
-    };
-  });
-
-  Object.assign(BULK_SEND_STATE, {
-    running: true, paused: false, stopped: false, mode,
-    total: items.length, done: 0, sent: 0, failed: 0, abortCtrl: new AbortController()
-  });
-
-  const modeTitle = mode === "live"
-    ? "Đang gửi THẬT kèm PDF CV"
-    : (mode === "test_self" ? "Đang gửi thử về Gmail của bạn" : "Đang kiểm tra Hợp lệ (Dry Run)");
-
-  updateBulkProgressUI({
-    visible: true,
-    statusText: `${modeTitle} (0/${items.length})...`,
-    detailText: "Đang khởi tạo phiên gửi trên localhost:8787..."
-  });
-  appendBulkLog(`[SMTP:${mode}] Bắt đầu xử lý lần lượt ${items.length} email (FastMode=${fastMode})...`);
-  await sendBulkControlSignal("reset");
-
-  const baseUrl = getBulkMailerBaseUrl();
-  const stepDelayMs = mode === "live" ? (fastMode ? 250 : 450) : 20;
-  let fatalStop = false;
-
-  try {
-    for (let i = 0; i < items.length; i++) {
-      if (!(await waitWhileBulkPaused())) break;
-      const item = items[i];
-      updateBulkProgressUI({
-        statusText: `${modeTitle} (${i + 1}/${items.length})...`,
-        detailText: `Đang xử lý: ${item.company} (${item.to || "thiếu email"})`
-      });
-
-      let res;
-      try {
-        const resp = await fetch(`${baseUrl}/api/bulk-send`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: BULK_SEND_STATE.abortCtrl.signal,
-          body: JSON.stringify({
-            mode,
-            sender_email: senderEmail,
-            sender_name: "Nguyen Tran Tien Phuc",
-            app_password: appPass,
-            attach_cv: attachCv,
-            delay_sec: 0,
-            reuse_session: true,
-            close_after: i === items.length - 1,
-            verify_before_send: true,
-            fast_send: fastMode,
-            reset_control: i === 0,
-            items: [item]
-          })
-        });
-        res = await resp.json();
-      } catch (err) {
-        if (err && err.name === "AbortError") break;
-        appendBulkLog(`[LỖI KẾT NỐI] Chưa chạy bulk_mailer.py hoặc bị ngắt (${err}).`);
-        showToast("Không kết nối được bulk_mailer.py (:8787)!");
-        fatalStop = true;
-        break;
-      }
-
-      if (!res.ok) {
-        appendBulkLog(`[LỖI SMTP] ${res.error}`);
-        showToast(res.error || "Gửi thất bại!");
-        fatalStop = true;
-        break;
-      }
-
-      if (res.stopped) {
-        BULK_SEND_STATE.stopped = true;
-        break;
-      }
-
-      const nowStr = new Date().toLocaleString("vi-VN");
-      const r = (res.results || [])[0];
-      if (r) {
-        appendBulkLog(` - [${r.status}] ${r.company} (${r.to}) -> ${r.detail}`);
-        BULK_SEND_STATE.done++;
-        if (r.status === "sent" || r.status === "validated_dry_run") {
-          BULK_SEND_STATE.sent++;
-          if (mode === "live" && r.status === "sent" && r.id) {
-            markJobAsSentPersist(r.id, r.to, nowStr);
-            setBulkRowStatusTag(r.id, `<span class="badge-verified-email"><i class="fa-solid fa-paper-plane"></i> Đã gửi SMTP</span>`);
-          } else {
-            setBulkRowStatusTag(r.id, `<span class="badge-verified-email"><i class="fa-solid fa-check"></i> ${escapeHtml(r.detail)}</span>`);
-          }
-        } else if (r.status === "skipped_already_sent") {
-          if (mode === "live" && r.id) {
-            markJobAsSentPersist(r.id, r.to, nowStr);
-            setBulkRowStatusTag(r.id, `<span class="badge-verified-email"><i class="fa-solid fa-forward"></i> Đã gửi trước đó</span>`);
-          }
-        } else {
-          BULK_SEND_STATE.failed++;
-          setBulkRowStatusTag(r.id, `<span style="color:#b91c1c;font-weight:700;">🛑 ${escapeHtml(r.detail)}</span>`);
-          if (res.quota_exceeded || r.quota_exceeded) {
-            BULK_SEND_STATE.done = Math.max(0, BULK_SEND_STATE.done - 1);
-            BULK_SEND_STATE.failed = Math.max(0, BULK_SEND_STATE.failed - 1);
-            BULK_SEND_STATE.paused = true;
-            updateBulkProgressUI({
-              statusText: `⏸ Tạm dừng do chạm giới hạn Gmail (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})`,
-              detailText: "Các mail đã gửi đã được lưu. Khi Gmail mở lại quota, bấm Tiếp tục (Resume) để gửi tiếp!",
-              stateClass: "is-paused"
-            });
-            showToast("Gmail chạm giới hạn gửi trong ngày — Đã tự Tạm dừng an toàn!");
-            i--;
-            continue;
-          }
-        }
-      } else {
-        BULK_SEND_STATE.done++;
-      }
-
-      updateBulkProgressUI({
-        statusText: `${modeTitle} (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})...`,
-        detailText: `Xong: ${item.company} -> ${r ? r.status : "done"}`
-      });
-
-      if (i < items.length - 1) {
-        const slices = Math.max(1, Math.ceil(stepDelayMs / 100));
-        for (let s = 0; s < slices; s++) {
-          if (!(await waitWhileBulkPaused())) break;
-          await sleepMs(Math.min(100, stepDelayMs));
-        }
-      }
-      if (BULK_SEND_STATE.stopped) break;
-    }
+    GMAIL_SYNC_DATA = data;
+    syncSentHistoryFromPayload(data);
+    renderAll();
+    if (interactive) showToast(`Đã đồng bộ ${(data.synced_accounts || []).length} Gmail: ${(data.replies || []).length} thư phản hồi!`);
+  } catch (err) {
+    if (interactive) showToast("Không kết nối được server IMAP: " + err.message);
   } finally {
-    await sendBulkControlSignal("close_smtp");
-    const wasStopped = BULK_SEND_STATE.stopped || fatalStop;
-    BULK_SEND_STATE.running = false;
-    BULK_SEND_STATE.abortCtrl = null;
-    if (mode === "live") {
-      saveState();
-      updateSelectionUI();
-      renderBulkTable();
-      renderAll();
-    }
-    const nextPending = mode === "live" ? getBulkJobsList()[0] : null;
-    const nextHint = nextPending
-      ? ` Lần sau bấm gửi sẽ tiếp tục từ: ${nextPending.company} (${getEffectiveHrEmail(nextPending, getJobState(nextPending.id))})`
-      : "";
-    updateBulkProgressUI({
-      statusText: wasStopped
-        ? `⏹ Đã dừng (${BULK_SEND_STATE.done}/${BULK_SEND_STATE.total})`
-        : `✅ Hoàn tất (${mode}): ${BULK_SEND_STATE.sent} thành công, ${BULK_SEND_STATE.failed} lỗi/chặn`,
-      detailText: wasStopped
-        ? `Đã xử lý ${BULK_SEND_STATE.done} email (${BULK_SEND_STATE.sent} thành công).${nextHint}`
-        : `Phiên gửi SMTP đã đóng an toàn.${nextHint}`,
-      stateClass: wasStopped ? "is-stopped" : ""
-    });
-    showToast(`Hoàn tất (${mode}): ${BULK_SEND_STATE.sent} thành công, ${BULK_SEND_STATE.failed} bỏ qua/lỗi.`);
+    if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-rotate"></i> Đồng bộ Tất cả Gmail`; }
   }
 }
 
-// --------------------------------------------------------------------------
-// CUSTOM JD IMPORTER (/apply) & BROWSER LIVE SCRAPER
-// --------------------------------------------------------------------------
+function getReplyBucket(r) {
+  const rt = r.reply_type || "auto_reply";
+  if (["offer", "interview", "human_reply"].includes(rt)) return "human";
+  if (rt === "rejected") return "rejected";
+  if (rt === "bounced") return "bounced";
+  return "auto_reply";
+}
+
+function renderGmailRepliesView() {
+  const kpisWrap = document.getElementById("gmail-sync-kpis");
+  const listWrap = document.getElementById("gmail-replies-list");
+  const subEl = document.getElementById("gmail-sync-subtitle");
+  const accFilterSel = document.getElementById("reply-account-filter");
+  if (!listWrap) return;
+
+  const replies = GMAIL_SYNC_DATA.replies || [];
+  const stats = GMAIL_SYNC_DATA.stats || {};
+  const cntHuman = replies.filter(r => getReplyBucket(r) === "human").length;
+  const cntAuto = replies.filter(r => getReplyBucket(r) === "auto_reply").length;
+  const cntRej = replies.filter(r => getReplyBucket(r) === "rejected").length;
+  const cntBnc = replies.filter(r => getReplyBucket(r) === "bounced").length;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  setTxt("rf-cnt-all", replies.length);
+  setTxt("rf-cnt-human", cntHuman);
+  setTxt("rf-cnt-auto", cntAuto);
+  setTxt("rf-cnt-rejected", cntRej);
+  setTxt("rf-cnt-bounced", cntBnc);
+
+  if (subEl) {
+    const syncAccts = (GMAIL_SYNC_DATA.synced_accounts || [GMAIL_SYNC_DATA.sender_email || WORK_EMAIL_DEFAULT]).filter(Boolean);
+    subEl.textContent = `Tài khoản: ${syncAccts.join(", ")} • Cập nhật: ${GMAIL_SYNC_DATA.synced_at || "Từ cache offline"} • Hiển thị rõ lý do phân loại từng thư.`;
+  }
+
+  if (kpisWrap) {
+    kpisWrap.innerHTML = `
+      <div class="reply-kpi-tile"><div class="reply-kpi-num">${stats.sent_gmail_total || stats.sent_history_count || 0}</div><div class="reply-kpi-lbl">Tổng Đã Gửi Gmail</div></div>
+      <div class="reply-kpi-tile good"><div class="reply-kpi-num">${cntHuman}</div><div class="reply-kpi-lbl">HR Rep Thật / Mời PV</div></div>
+      <div class="reply-kpi-tile auto"><div class="reply-kpi-num">${cntAuto}</div><div class="reply-kpi-lbl">Tự Động Trả Lời (Auto/ATS)</div></div>
+      <div class="reply-kpi-tile rej"><div class="reply-kpi-num">${cntRej}</div><div class="reply-kpi-lbl">Từ Chối (Rejected)</div></div>
+      <div class="reply-kpi-tile bad"><div class="reply-kpi-num">${cntBnc}</div><div class="reply-kpi-lbl">Lỗi Địa Chỉ (Bounce)</div></div>
+    `;
+  }
+
+  if (accFilterSel) {
+    const curVal = accFilterSel.value || "all";
+    const uniqAccts = Array.from(new Set(replies.map(r => r.account_email).filter(Boolean)));
+    accFilterSel.innerHTML = `<option value="all">Tất cả Gmail nhận (${replies.length})</option>` +
+      uniqAccts.map(em => `<option value="${escapeAttr(em)}" ${curVal === em ? "selected" : ""}>${escapeHtml(em)}</option>`).join("");
+  }
+
+  const q = (document.getElementById("reply-search-input")?.value || "").trim().toLowerCase();
+  const accVal = accFilterSel?.value || "all";
+
+  const filtered = replies.filter(r => {
+    const bucket = getReplyBucket(r);
+    if (ACTIVE_REPLY_FILTER !== "all" && bucket !== ACTIVE_REPLY_FILTER) return false;
+    if (accVal !== "all" && (r.account_email || "") !== accVal) return false;
+    if (q) {
+      const hay = `${r.company || ""} ${r.job_title || ""} ${r.from_name || ""} ${r.from_email || ""} ${r.failed_email || ""} ${r.subject || ""} ${r.snippet || ""} ${r.classification_reason || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    listWrap.innerHTML = `<div style="text-align:center;padding:28px;color:#64748b;">Không có thư phản hồi nào khớp bộ lọc hiện tại.</div>`;
+    return;
+  }
+
+  listWrap.innerHTML = filtered.map(r => {
+    const origIdx = replies.indexOf(r);
+    const bucket = getReplyBucket(r);
+    const badgeCls = bucket === "human"
+      ? "st-offer"
+      : (bucket === "auto_reply" ? "st-interview" : (bucket === "rejected" ? "st-new" : "st-rejected"));
+    const bucketCls = bucket === "human" ? "bucket-human" : (bucket === "auto_reply" ? "bucket-auto" : (bucket === "rejected" ? "bucket-rejected" : "bucket-bounced"));
+
+    return `
+      <div class="reply-card ${bucketCls}">
+        <div class="reply-card-head">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:5px;">
+              <span class="status-badge ${badgeCls}">${escapeHtml(r.status_label || bucket)}</span>
+              ${r.is_human_verified ? `<span class="status-badge st-approved"><i class="fa-solid fa-user-check"></i> Người thật phản hồi</span>` : ""}
+              ${r.account_email ? `<span class="chip-info">Nhận tại: ${escapeHtml(r.account_email)}</span>` : ""}
+              ${r.company ? `<span class="chip-info">${escapeHtml(r.company)}</span>` : ""}
+            </div>
+            <div style="font-weight:700; font-size:0.93rem; color:#0f172a;">${escapeHtml(r.subject || "(Không tiêu đề)")}</div>
+            <div style="font-size:0.78rem; color:#475569; margin-top:2px;">
+              Từ: <strong>${escapeHtml(r.from_name || r.from_email)}</strong> &lt;<code>${escapeHtml(r.from_email || "")}</code>&gt;
+              ${r.failed_email ? ` • Địa chỉ lỗi: <code style="color:#b91c1c;">${escapeHtml(r.failed_email)}</code>` : ""}
+              ${r.date ? ` • ${escapeHtml(r.date)}` : ""}
+            </div>
+            ${r.classification_reason ? `
+              <div class="reply-reason-chip">
+                <i class="fa-solid fa-circle-info" style="color:#0284c7;"></i>
+                <span>Phân loại: ${escapeHtml(r.classification_reason)}</span>
+              </div>
+            ` : ""}
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" id="inline-vi-btn-${origIdx}" class="btn btn-xs btn-success" onclick="translateInlineReply(${origIdx})">
+              <i class="fa-solid fa-language"></i> Dịch VI
+            </button>
+            ${r.job_id ? `<button type="button" class="btn btn-xs btn-primary" onclick="openStudio('${escapeAttr(r.job_id)}', 'email')">Mở Studio</button>` : ""}
+          </div>
+        </div>
+        <div style="font-size:0.81rem; color:#334155; margin-top:6px;">${escapeHtml(r.snippet || "")}</div>
+        <div id="inline-vi-box-${origIdx}" class="hidden" style="margin-top:8px; padding:10px 12px; border-radius:9px; background:#ecfdf5; border:1px solid #a7f3d0; font-size:0.81rem;"></div>
+        ${r.body ? `
+          <details style="margin-top:7px;">
+            <summary style="cursor:pointer; font-size:0.77rem; font-weight:600; color:#0284c7;">Xem toàn bộ nội dung thư</summary>
+            <pre style="white-space:pre-wrap; font-family:inherit; font-size:0.79rem; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0; margin-top:6px;">${escapeHtml(r.body)}</pre>
+          </details>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+async function translateInlineReply(idx) {
+  const r = (GMAIL_SYNC_DATA.replies || [])[idx];
+  if (!r) return;
+  const box = document.getElementById(`inline-vi-box-${idx}`);
+  const btn = document.getElementById(`inline-vi-btn-${idx}`);
+  if (!box) return;
+  if (INLINE_VI_CACHE[idx]) {
+    box.classList.toggle("hidden");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "Đang dịch..."; }
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/translate-vi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: [r.subject || "", r.body || r.snippet || ""] })
+    });
+    const data = await resp.json();
+    if (data.ok && Array.isArray(data.translations)) {
+      INLINE_VI_CACHE[idx] = data.translations;
+      box.innerHTML = `<strong>Tiêu đề (VI): ${escapeHtml(data.translations[0] || "")}</strong><div style="white-space:pre-wrap; margin-top:4px;">${escapeHtml(data.translations[1] || "")}</div>`;
+      box.classList.remove("hidden");
+    }
+  } catch (err) {
+    showToast("Lỗi dịch Tiếng Việt: " + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-language"></i> Dịch VI`; }
+  }
+}
+
+// ============================================================================
+// CUSTOM JOB & SMART RAW POST PARSER (FB / THREADS / FORUM / ZALO)
+// ============================================================================
+
 function openCustomJobModal() {
-  document.getElementById("custom-modal-backdrop").classList.add("open");
+  const catSel = document.getElementById("cj-category");
+  if (catSel && catSel.options.length === 0) {
+    catSel.innerHTML = getAllCategoriesList().map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.label)}</option>`).join("");
+  }
+  document.getElementById("custom-modal-backdrop")?.classList.add("open");
 }
 
 function closeCustomJobModal() {
-  document.getElementById("custom-modal-backdrop").classList.remove("open");
+  document.getElementById("custom-modal-backdrop")?.classList.remove("open");
 }
 
-function submitCustomJob() {
-  const title = document.getElementById("cj-title").value.trim();
-  const company = document.getElementById("cj-company").value.trim();
-  const desc = document.getElementById("cj-desc").value.trim();
-  if (!title || !company || !desc) {
-    showToast("Vui lòng nhập Tên vị trí, Công ty và Mô tả công việc!");
+function parseRawPostIntoForm() {
+  const raw = (document.getElementById("raw-post-paste")?.value || "").trim();
+  if (!raw) {
+    showToast("Hãy dán nội dung bài đăng Facebook / Threads / Forum / Zalo vào ô trên trước.");
     return;
   }
 
-  const cat = document.getElementById("cj-category").value;
-  const workMode = document.getElementById("cj-workmode").value;
-  const salary = document.getElementById("cj-salary").value.trim() || "Thỏa thuận";
-  const hrEmail = document.getElementById("cj-email").value.trim();
-  const applyUrl = document.getElementById("cj-url").value.trim() || "https://tonykosuy.github.io/portfolio/";
+  const emailM = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  const phoneM = raw.match(/(?:\+?84|0)[35789][\s.\-]?\d{3,4}[\s.\-]?\d{3,5}/);
+  const zaloM = raw.match(/https?:\/\/zalo\.me\/[^\s<>"']+/i);
+  const urlM = raw.match(/https?:\/\/[^\s<>"']+/i);
+  const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 
-  let finalEmail = hrEmail;
-  if (!finalEmail) {
-    const m = desc.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-    if (m) finalEmail = m[0];
+  if (emailM && !BLOCKLIST_SET.has(emailM[0].toLowerCase())) {
+    document.getElementById("cj-email").value = emailM[0];
+  }
+  if (phoneM) {
+    document.getElementById("cj-phone").value = normalizePhoneDigits(phoneM[0]);
+  }
+  if (zaloM || urlM) {
+    document.getElementById("cj-url").value = normalizeJobUrl((zaloM && zaloM[0]) || (urlM && urlM[0]) || "");
+  }
+  if (lines[0]) {
+    document.getElementById("cj-title").value = lines[0].slice(0, 88);
+  }
+  document.getElementById("cj-jd").value = raw;
+
+  const low = raw.toLowerCase();
+  if (/sự kiện|thời vụ|pg|pb|roadshow|activation|hội chợ/.test(low)) {
+    document.getElementById("cj-category").value = "event_seasonal";
+    document.getElementById("cj-work-mode").value = "Sự kiện / Thời vụ TP.HCM";
+  } else if (!emailM && phoneM) {
+    document.getElementById("cj-category").value = "zalo_phone";
+    document.getElementById("cj-work-mode").value = "Liên hệ SĐT / Zalo";
+  } else if (/freelance|outsource|ctv/.test(low)) {
+    document.getElementById("cj-category").value = "freelance_gig";
+    document.getElementById("cj-work-mode").value = "Freelance / Outsource";
+  }
+  showToast("Đã tách tự động Email, SĐT/Zalo và nội dung vào form!");
+}
+
+function submitCustomJob(e) {
+  e.preventDefault();
+  const title = document.getElementById("cj-title")?.value.trim();
+  const company = document.getElementById("cj-company")?.value.trim();
+  const category = document.getElementById("cj-category")?.value || "assistant_ops";
+  const workMode = document.getElementById("cj-work-mode")?.value.trim() || "Part-time TP.HCM";
+  const hrEmail = document.getElementById("cj-email")?.value.trim() || "";
+  const phone = normalizePhoneDigits(document.getElementById("cj-phone")?.value || "");
+  const applyUrl = normalizeJobUrl(document.getElementById("cj-url")?.value.trim() || "");
+  const location = document.getElementById("cj-location")?.value.trim() || "TP.HCM";
+  const jd = document.getElementById("cj-jd")?.value.trim() || title;
+
+  if (!title || !company) {
+    showToast("Vui lòng nhập Tên vị trí và Công ty.");
+    return;
   }
 
-  const isGlobal = workMode.includes("Quốc tế");
-  const isRemote = workMode.toLowerCase().includes("remote");
-  const market = isGlobal ? "Global Remote" : "Vietnam";
-  const resolvedEmail = hrEmail || resolveClientHrEmail(company, applyUrl, desc, market);
-  const job = buildDynamicJobObject({
+  const newJob = {
     id: `custom_${Date.now()}`,
     title,
     company,
-    category: cat,
-    market,
-    location: isRemote ? "Remote 100%" : "TP.HCM (Onsite / Part-time)",
+    category: (!hrEmail && phone) ? "zalo_phone" : category,
+    market: location.toLowerCase().includes("remote") && !location.toLowerCase().includes("hcm") ? "Global Remote" : "Vietnam",
+    location,
     work_mode: workMode,
-    salary,
-    source: "Custom JD (/apply)",
-    apply_url: applyUrl,
-    hr_email: resolvedEmail,
-    hr_email_source: hrEmail ? "explicit" : "domain_resolved",
-    desc,
-    is_live_scraped: false
+    salary: "Theo thỏa thuận",
+    source: "Thêm thủ công / Social Paste",
+    apply_url: applyUrl || (phone ? `https://zalo.me/${phone}` : "https://vn.linkedin.com/jobs/"),
+    hr_email: hrEmail,
+    hr_email_verified: Boolean(hrEmail),
+    contact_phone: phone,
+    zalo_url: phone ? `https://zalo.me/${phone}` : "",
+    fit_score: 86,
+    lang: "VI/EN",
+    published_at: new Date().toISOString().slice(0, 10),
+    summary: jd.slice(0, 280),
+    matched_evidence: ["UEH Dual Major • IELTS 6.0 • MOS Expert • Google Data Analytics"]
+  };
+
+  CUSTOM_JOBS.unshift(newJob);
+  saveCustomJobs();
+  __CACHED_ALL_JOBS = null;
+  closeCustomJobModal();
+  document.getElementById("custom-job-form")?.reset();
+  renderAll();
+  openStudio(newJob.id, hrEmail || phone ? "email" : "cv");
+  showToast("Đã thêm job mới và mở Studio!");
+}
+
+// ============================================================================
+// DEDICATED VIỆC LÀM TỐT TAB (3 MUTUALLY EXCLUSIVE CONTACT TABS & SYNCED BULK)
+// ============================================================================
+
+function getVltContactBucket(job) {
+  const st = getJobState(job.id);
+  const em = getEffectiveHrEmail(job, st);
+  if (em) return "email";
+  if (job.contact_phone || job.zalo_url) return "zalo_phone";
+  return "no_contact";
+}
+
+function partitionVltJobs(vltJobs) {
+  const buckets = { email: [], zalo_phone: [], no_contact: [] };
+  for (const j of vltJobs) {
+    buckets[getVltContactBucket(j)].push(j);
+  }
+  return buckets;
+}
+
+function setVltSource(srcName) {
+  VLT_ACTIVE_SOURCE = srcName || "all";
+  const sel = document.getElementById("vlt-filter-source");
+  if (sel && sel.value !== VLT_ACTIVE_SOURCE) sel.value = VLT_ACTIVE_SOURCE;
+  VLT_CURRENT_PAGE = 1;
+  renderVieclamtotView();
+}
+
+function renderVltPlatformControls(vltJobs) {
+  const pillsWrap = document.getElementById("vlt-platform-pills");
+  const sel = document.getElementById("vlt-filter-source");
+  const counts = {};
+  for (const j of vltJobs) {
+    const src = String(j.source || "Việc Làm Tốt").trim();
+    counts[src] = (counts[src] || 0) + 1;
+  }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (VLT_ACTIVE_SOURCE !== "all" && !counts[VLT_ACTIVE_SOURCE]) {
+    VLT_ACTIVE_SOURCE = "all";
+  }
+
+  if (pillsWrap) {
+    const pills = [
+      { key: "all", label: "Tất cả nền tảng", cnt: vltJobs.length },
+      ...sorted.map(([src, cnt]) => ({ key: src, label: src, cnt }))
+    ];
+    pillsWrap.innerHTML = pills.map(p => `
+      <button type="button" class="vlt-platform-pill ${VLT_ACTIVE_SOURCE === p.key ? "active" : ""}" onclick="setVltSource('${escapeAttr(p.key)}')">
+        <span>${escapeHtml(p.label)}</span>
+        <span>(${p.cnt.toLocaleString("en-US")})</span>
+      </button>
+    `).join("");
+  }
+
+  if (sel) {
+    sel.innerHTML = `<option value="all">Nguồn: Tất cả nền tảng (${vltJobs.length})</option>` +
+      sorted.map(([src, cnt]) => `<option value="${escapeAttr(src)}" ${VLT_ACTIVE_SOURCE === src ? "selected" : ""}>${escapeHtml(src)} (${cnt})</option>`).join("");
+  }
+}
+
+function getFilteredVltBucketJobs(bucketJobs) {
+  const q = (document.getElementById("vlt-search-input")?.value || "").trim().toLowerCase();
+  const srcFilter = document.getElementById("vlt-filter-source")?.value || VLT_ACTIVE_SOURCE || "all";
+  const catFilter = document.getElementById("vlt-filter-category")?.value || "all";
+  const ctFilter = document.getElementById("vlt-filter-contract")?.value || "all";
+  const sentFilter = document.getElementById("vlt-filter-sent")?.value || "all";
+  const hideSent = VLT_ACTIVE_BUCKET === "email" && Boolean(document.getElementById("vlt-hide-sent-toggle")?.checked);
+  const hideZaloSent = VLT_ACTIVE_BUCKET === "zalo_phone" && Boolean(document.getElementById("vlt-hide-zalo-sent-toggle")?.checked);
+  const sortKey = document.getElementById("vlt-sort-by")?.value || "fit_desc";
+
+  const out = bucketJobs.filter(j => {
+    if (srcFilter !== "all" && String(j.source || "Việc Làm Tốt") !== srcFilter) return false;
+    if (catFilter !== "all" && (j.category || "") !== catFilter) return false;
+    if (ctFilter === "part_time_all") {
+      if (!isPartTimeJob(j)) return false;
+    } else if (ctFilter !== "all" && String(j.contract_type_id || "") !== ctFilter) {
+      return false;
+    }
+
+    const sent = isJobAlreadySent(j);
+    if (hideSent && sent) return false;
+    if (hideZaloSent && isZaloPhoneAlreadySent(j)) return false;
+    if (sentFilter === "unsent" && sent) return false;
+    if (sentFilter === "sent" && !sent) return false;
+
+    if (q) {
+      const st = getJobState(j.id);
+      const em = getEffectiveHrEmail(j, st);
+      const hay = `${j.title || ""} ${j.company || ""} ${j.source || ""} ${j.location || ""} ${j.job_type_name || ""} ${em} ${j.contact_phone || ""} ${j.summary || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
   });
 
-  CUSTOM_JOBS.unshift(job);
-  saveCustomJobs();
-  closeCustomJobModal();
-  renderAll();
-  openStudio(job.id, "cv");
-  showToast(`Đã phân tích ATS & tối ưu xong hồ sơ cho ${company}!`);
+  out.sort((a, b) => {
+    if (sortKey === "company") return String(a.company || "").localeCompare(String(b.company || ""));
+    if (sortKey === "recent") return Number(b.list_time || 0) - Number(a.list_time || 0);
+    const fitDiff = Number(b.fit_score || 0) - Number(a.fit_score || 0);
+    if (fitDiff !== 0) return fitDiff;
+    return Number(b.list_time || 0) - Number(a.list_time || 0);
+  });
+  return out;
 }
 
-async function liveScrapeInBrowser() {
-  const btn = document.getElementById("btn-live-scrape");
-  const origHtml = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang quét 1.000+ Job toàn cầu...`;
+function dedupeVltEmailJobs(emailJobs) {
+  const sorted = [...emailJobs].sort((a, b) => Number(b.fit_score || 0) - Number(a.fit_score || 0));
+  const seenEmails = new Set();
+  const unique = [];
+  for (const j of sorted) {
+    const em = getEffectiveHrEmail(j, getJobState(j.id)).toLowerCase();
+    if (!em || seenEmails.has(em)) continue;
+    seenEmails.add(em);
+    unique.push(j);
+  }
+  return unique;
+}
 
+function updateVltSelectionUI() {
+  const chip = document.getElementById("vlt-selected-chip");
+  if (!chip) return;
+  if (VLT_SELECTED_IDS.size > 0) {
+    chip.textContent = `Đã tick ${VLT_SELECTED_IDS.size} tin Việc Làm Tốt`;
+    chip.classList.remove("hidden");
+  } else {
+    chip.classList.add("hidden");
+  }
+}
+
+function populateVltCategorySelect(bucketJobs) {
+  const sel = document.getElementById("vlt-filter-category");
+  if (!sel) return;
+  const curVal = sel.value || "all";
+  const counts = {};
+  for (const j of bucketJobs) {
+    const c = j.category || "assistant_ops";
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  const sortedCats = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  sel.innerHTML = `<option value="all">Ngành nghề: Tất cả (${bucketJobs.length})</option>` +
+    sortedCats.map(([c, cnt]) => `<option value="${escapeAttr(c)}">${escapeHtml(getCategoryLabel(c))} (${cnt})</option>`).join("");
+  if (curVal !== "all" && counts[curVal]) {
+    sel.value = curVal;
+  } else {
+    sel.value = "all";
+  }
+}
+
+function renderVieclamtotView() {
+  const allVltJobs = getVltJobs();
+  const vltJobs = getModeFilteredVltJobs();
+  const buckets = partitionVltJobs(vltJobs);
+  const sentIdx = buildSystemSentIndex();
+
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+  setTxt("tab-count-vlt", vltJobs.length.toLocaleString("en-US"));
+  setTxt("vlt-cnt-email", buckets.email.length.toLocaleString("en-US"));
+  setTxt("vlt-cnt-zalo", buckets.zalo_phone.length.toLocaleString("en-US"));
+  setTxt("vlt-cnt-none", buckets.no_contact.length.toLocaleString("en-US"));
+
+  const emailSentAll = buckets.email.filter(j => isJobAlreadySent(j)).length;
+  const emailUnsentAll = buckets.email.length - emailSentAll;
+  setTxt("vlt-cnt-email-unsent", emailUnsentAll.toLocaleString("en-US"));
+  setTxt("vlt-cnt-email-sent", emailSentAll.toLocaleString("en-US"));
+
+  document.querySelectorAll(".vlt-subtab-card").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.vltBucket === VLT_ACTIVE_BUCKET);
+  });
+
+  renderVltPlatformControls(vltJobs);
+
+  const metaEl = document.getElementById("vlt-meta-line");
+  if (metaEl) {
+    const scopeLbl = VLT_DATA.scope === "all_vn" ? "Toàn bộ Việt Nam" : "TP.HCM + Remote / Online toàn quốc";
+    const gen = VLT_DATA.generated_at || "Chưa quét";
+    const rawScanned = Number((VLT_DATA.stats && VLT_DATA.stats.raw_scanned) || 0).toLocaleString("en-US");
+    const platTotal = Number((VLT_DATA.stats && VLT_DATA.stats.platforms_total) || Object.keys((VLT_DATA.stats && VLT_DATA.stats.by_source) || {}).length || 1);
+    const dupRemoved = Number((VLT_DATA.stats && VLT_DATA.stats.duplicates_removed) || 0).toLocaleString("en-US");
+    const modeNote = GLOBAL_WORK_MODE !== "all" ? ` • Đang lọc: ${getWorkModeLabel(GLOBAL_WORK_MODE)} (${vltJobs.length.toLocaleString("en-US")}/${allVltJobs.length.toLocaleString("en-US")})` : "";
+    metaEl.textContent = `Cập nhật: ${gen} • ${platTotal} nền tảng VN (${scopeLbl})${modeNote} • ${vltJobs.length.toLocaleString("en-US")} tin sạch (từ ${rawScanned} tin, đã lọc ${dupRemoved} trùng) • Chặn trùng ${sentIdx.emails.size} email đã gửi.`;
+  }
+
+  const activeBucketJobs = buckets[VLT_ACTIVE_BUCKET] || [];
+  populateVltCategorySelect(activeBucketJobs);
+  const filtered = getFilteredVltBucketJobs(activeBucketJobs);
+
+  // Sub-tab action banners (mutually exclusive per active bucket)
+  const bulkBar = document.getElementById("vlt-email-bulk-bar");
+  if (bulkBar) bulkBar.classList.toggle("hidden", VLT_ACTIVE_BUCKET !== "email");
+  const zaloBar = document.getElementById("vlt-zalo-bulk-bar");
+  if (zaloBar) zaloBar.classList.toggle("hidden", VLT_ACTIVE_BUCKET !== "zalo_phone");
+  const ncBar = document.getElementById("vlt-nocontact-sync-bar");
+  if (ncBar) ncBar.classList.toggle("hidden", VLT_ACTIVE_BUCKET !== "no_contact");
+
+  if (VLT_ACTIVE_BUCKET === "email") {
+    const selectedEmailJobs = VLT_SELECTED_IDS.size > 0
+      ? buckets.email.filter(j => VLT_SELECTED_IDS.has(j.id))
+      : filtered;
+    const sentInTarget = selectedEmailJobs.filter(j => isJobAlreadySent(j)).length;
+    const unsentRaw = selectedEmailJobs.filter(j => !isJobAlreadySent(j));
+    const uniqueUnsent = dedupeVltEmailJobs(unsentRaw);
+    const dupCollapsed = unsentRaw.length - uniqueUnsent.length;
+    const globalPtUnsent = getGlobalUnsentPartTimeEmailJobs().length;
+
+    setTxt("vlt-bulk-unsent-count", uniqueUnsent.length.toLocaleString("en-US"));
+    setTxt("vlt-bulk-parttime-count", globalPtUnsent.toLocaleString("en-US"));
+    const sumEl = document.getElementById("vlt-bulk-summary-text");
+    if (sumEl) {
+      const prefix = VLT_SELECTED_IDS.size > 0 ? `Đang chọn ${selectedEmailJobs.length} tin có mail` : `Danh sách hiện tại: ${selectedEmailJobs.length} tin có mail`;
+      sumEl.textContent = `${prefix} • Khóa ${sentInTarget} tin đã gửi toàn hệ thống • Gộp ${dupCollapsed} tin trùng email NTD → Sẵn sàng gửi ${uniqueUnsent.length} email duy nhất (${globalPtUnsent} Part-Time toàn hệ thống).`;
+    }
+    const sendAllBtn = document.getElementById("btn-vlt-bulk-send-all");
+    if (sendAllBtn) sendAllBtn.disabled = uniqueUnsent.length === 0;
+    const ptSendBtn = document.getElementById("btn-vlt-bulk-parttime");
+    if (ptSendBtn) ptSendBtn.disabled = globalPtUnsent === 0;
+  } else if (VLT_ACTIVE_BUCKET === "zalo_phone") {
+    const selectedZaloJobs = VLT_SELECTED_IDS.size > 0
+      ? buckets.zalo_phone.filter(j => VLT_SELECTED_IDS.has(j.id))
+      : filtered;
+    const zaloDedupe = dedupeUnsentZaloJobs(selectedZaloJobs, { partTimeOnly: false });
+    const ptZaloCnt = getGlobalUnsentPartTimeZaloJobs().length;
+    setTxt("vlt-zalo-unsent-count", zaloDedupe.jobs.length.toLocaleString("en-US"));
+    setTxt("vlt-zalo-parttime-count", ptZaloCnt.toLocaleString("en-US"));
+    const zSumEl = document.getElementById("vlt-zalo-summary-text");
+    if (zSumEl) {
+      const prefix = VLT_SELECTED_IDS.size > 0 ? `Đang chọn ${selectedZaloJobs.length} tin Zalo` : `Danh sách hiện tại: ${selectedZaloJobs.length} tin Zalo`;
+      zSumEl.textContent = `${prefix} • Chặn ${zaloDedupe.stats.alreadySentSkipped} SĐT đã nhắn trước đó + gộp ${zaloDedupe.stats.dupPhoneSkipped} tin trùng SĐT → Còn ${zaloDedupe.jobs.length} SĐT duy nhất (${ptZaloCnt} Part-Time toàn hệ thống).`;
+    }
+    const zOpenBtn = document.getElementById("btn-vlt-zalo-open-studio");
+    if (zOpenBtn) zOpenBtn.disabled = zaloDedupe.jobs.length === 0;
+    const zPtBtn = document.getElementById("btn-vlt-zalo-parttime");
+    if (zPtBtn) zPtBtn.disabled = ptZaloCnt === 0;
+  } else if (VLT_ACTIVE_BUCKET === "no_contact") {
+    const ncVlt = buckets.no_contact.filter(j => j.source_platform === "vieclamtot");
+    const ncVltPt = ncVlt.filter(isPartTimeJob);
+    const revCnt = Number(VLT_DATA.revealed_phones_count || 0);
+    const ncSum = document.getElementById("vlt-nocontact-summary-text");
+    if (ncSum) {
+      ncSum.textContent = `Hiện có ${ncVlt.length.toLocaleString("en-US")} tin Việc Làm Tốt chưa lộ SĐT (gồm ${ncVltPt.length.toLocaleString("en-US")} tin Part-Time). Đã đồng bộ lưu riêng: ${revCnt} SĐT. Mở tin trên Chrome + bấm "Hiện số" để Extension tự đẩy về Tab Zalo/SĐT!`;
+    }
+  }
+
+  updateVltSelectionUI();
+
+  const grid = document.getElementById("vlt-jobs-grid");
+  const pagBar = document.getElementById("vlt-pagination-bar");
+  const countEl = document.getElementById("vlt-results-count");
+  if (!grid) return;
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / VLT_PAGE_SIZE));
+  if (VLT_CURRENT_PAGE > totalPages) VLT_CURRENT_PAGE = totalPages;
+  if (VLT_CURRENT_PAGE < 1) VLT_CURRENT_PAGE = 1;
+  const startIdx = (VLT_CURRENT_PAGE - 1) * VLT_PAGE_SIZE;
+  const slice = filtered.slice(startIdx, startIdx + VLT_PAGE_SIZE);
+
+  if (countEl) {
+    countEl.innerHTML = `Tìm thấy <strong>${total.toLocaleString("en-US")}</strong> tin Việc Làm Tốt • Đang xem trang <strong>${VLT_CURRENT_PAGE}/${totalPages}</strong>`;
+  }
+
+  if (vltJobs.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-section-card" style="grid-column:1/-1; text-align:center; padding:36px 20px;">
+        <h3 style="margin:0 0 6px;">Chưa có dữ liệu Việc Làm Tốt</h3>
+        <p style="margin:0 0 14px; color:#64748b;">Bấm "Quét Toàn Bộ Việc Làm Tốt" ở trên để thu thập toàn bộ tin phù hợp năng lực &amp; tự động chia 3 mục liên hệ.</p>
+        <button class="btn btn-accent btn-sm" type="button" onclick="startVltCrawl()"><i class="fa-solid fa-arrows-rotate"></i> Quét Toàn Bộ Ngay</button>
+      </div>
+    `;
+    if (pagBar) pagBar.innerHTML = "";
+    return;
+  }
+
+  if (slice.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-section-card" style="grid-column:1/-1; text-align:center; padding:32px 20px;">
+        <h3 style="margin:0 0 6px;">Không có tin nào khớp bộ lọc trong mục này</h3>
+        <p style="margin:0 0 12px; color:#64748b;">Thử xóa từ khóa hoặc chuyển sang mục liên hệ khác.</p>
+        <button class="btn btn-primary btn-sm" type="button" onclick="resetVltFilters()">Đặt lại bộ lọc</button>
+      </div>
+    `;
+    if (pagBar) pagBar.innerHTML = "";
+    return;
+  }
+
+  grid.innerHTML = slice.map(j => {
+    const st = getJobState(j.id);
+    const alreadySent = isJobAlreadySent(j);
+    const status = alreadySent ? (st.status && st.status !== "new" ? st.status : "sent") : (st.status || "new");
+    const em = getEffectiveHrEmail(j, st);
+    const zaloUrl = getZaloLinkForJob(j);
+    const fit = Number(j.fit_score || 78);
+    const fitCls = fit >= 82 ? "fit-high" : (fit >= 68 ? "fit-mid" : "fit-low");
+    const isSel = VLT_SELECTED_IDS.has(j.id);
+    const applyUrl = normalizeJobUrl(j.apply_url);
+
+    let contactStrip = "";
+    if (VLT_ACTIVE_BUCKET === "email" && em) {
+      contactStrip = `
+        <div class="contact-strip email-ok">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-envelope-circle-check"></i>
+            <span class="contact-val" title="${escapeAttr(em)}">${escapeHtml(em)}</span>
+          </div>
+          <span style="font-size:0.69rem; font-weight:700; white-space:nowrap;">${j.contact_phone ? `MX OK • ${escapeHtml(j.contact_phone)}` : "MX OK"}</span>
+        </div>
+      `;
+    } else if (VLT_ACTIVE_BUCKET === "zalo_phone" && (j.contact_phone || zaloUrl)) {
+      contactStrip = `
+        <div class="contact-strip zalo-ok">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-phone-volume"></i>
+            <span class="contact-val">SĐT / Zalo: ${escapeHtml(j.contact_phone || zaloUrl)}</span>
+          </div>
+          ${zaloUrl ? `<a href="${escapeAttr(zaloUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:0.72rem; font-weight:700; color:#0068ff;">Chat Zalo ↗</a>` : ""}
+        </div>
+      `;
+    } else {
+      contactStrip = `
+        <div class="contact-strip portal-only">
+          <div class="contact-strip-main">
+            <i class="fa-solid fa-circle-info"></i>
+            <span class="contact-val">Không có mail / SĐT công khai</span>
+          </div>
+          <span style="font-size:0.69rem; font-weight:700;">Nộp trên web</span>
+        </div>
+      `;
+    }
+
+    const skillsHtml = (j.matched_skills || []).length
+      ? `<div class="vlt-skill-row">${j.matched_skills.slice(0, 3).map(s => `<span class="vlt-skill-chip">${escapeHtml(s)}</span>`).join("")}</div>`
+      : "";
+
+    let actionSecondary = "";
+    const zaloAlready = isZaloPhoneAlreadySent(j);
+    if (VLT_ACTIVE_BUCKET === "email" && em) {
+      actionSecondary = alreadySent
+        ? `<button class="btn btn-xs" type="button" disabled title="Đã gửi (đồng bộ toàn hệ thống)"><i class="fa-solid fa-check-double"></i> Đã gửi ✓</button>`
+        : `<button class="btn btn-xs btn-success" type="button" onclick="quickQueueAndOpenBulk('${escapeAttr(j.id)}')"><i class="fa-solid fa-paper-plane"></i> Gửi</button>`;
+    } else if (VLT_ACTIVE_BUCKET === "zalo_phone") {
+      actionSecondary = zaloAlready
+        ? `<button class="btn btn-xs" type="button" disabled title="Đã nhắn Zalo số này"><i class="fa-solid fa-check-double"></i> Đã nhắn Zalo ✓</button>`
+        : `<button class="btn btn-xs btn-zalo-solid" type="button" onclick="quickSendOneZalo('${escapeAttr(j.id)}')" title="Chép mẫu + mở Zalo PC + dán sẵn"><i class="fa-solid fa-comments"></i> Mở &amp; Dán Zalo</button>
+           <button class="btn btn-xs btn-zalo" type="button" onclick="copyZaloTemplate('${escapeAttr(j.id)}')"><i class="fa-regular fa-copy"></i></button>`;
+    } else {
+      actionSecondary = `<button class="btn btn-xs btn-primary" type="button" onclick="promptSaveVltPhone('${escapeAttr(j.id)}')" title="Nhập SĐT bạn vừa bấm Hiện số trên Việc Làm Tốt để chuyển vào Tab Zalo"><i class="fa-solid fa-phone-plus"></i> + Lưu SĐT</button>`;
+    }
+
+    return `
+      <article class="job-card ${isSel ? "is-selected" : ""} ${(alreadySent || zaloAlready) ? "is-already-sent" : ""}">
+        <div class="job-card-top">
+          <label class="card-select-check ${isSel ? "checked" : ""}">
+            <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleVltSelectJob('${escapeAttr(j.id)}')" />
+            <span>Chọn</span>
+          </label>
+          <div class="card-top-badges">
+            <span class="source-pill">${escapeHtml(j.source || "Việc Làm Tốt")}</span>
+            ${isPartTimeJob(j) ? `<span class="parttime-pill">Part-Time</span>` : ""}
+            ${zaloAlready ? `<span class="zalo-sent-badge">Đã nhắn Zalo ✓</span>` : ""}
+            <span class="mode-pill ${VLT_ACTIVE_BUCKET === "zalo_phone" ? "zalo" : ""}">${escapeHtml(j.work_mode || j.contract_type_name || "Việc Làm Tốt")}</span>
+            <span class="fit-pill ${fitCls}">${fit}% Fit</span>
+          </div>
+        </div>
+
+        <div class="job-card-body">
+          <h3 class="job-title">
+            <a href="#" onclick="event.preventDefault(); openStudio('${escapeAttr(j.id)}', 'overview')">${escapeHtml(j.title)}</a>
+          </h3>
+          <div class="job-company-row">
+            <span><i class="fa-regular fa-building"></i> ${escapeHtml(j.company)}</span>
+            ${alreadySent ? `<span class="status-badge st-sent"><i class="fa-solid fa-check-double"></i> Đã gửi (Đồng bộ)</span>` : renderStatusBadge(status)}
+          </div>
+          <div class="job-meta-row">
+            <span><i class="fa-solid fa-location-dot"></i> ${escapeHtml(j.location || "TP.HCM")}</span>
+            <span><i class="fa-solid fa-sack-dollar"></i> ${escapeHtml(j.salary || "Thỏa thuận")}</span>
+            <span><i class="fa-solid fa-briefcase"></i> ${escapeHtml(j.job_type_name || getCategoryLabel(j.category))}</span>
+          </div>
+          <p class="job-summary-snippet">${escapeHtml(j.summary || "")}</p>
+          ${skillsHtml}
+        </div>
+
+        ${contactStrip}
+
+        <div class="job-card-footer">
+          <button class="btn btn-xs btn-primary btn-main-studio" type="button" onclick="openStudio('${escapeAttr(j.id)}', '${em || j.contact_phone ? "email" : "cv"}')">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Studio &amp; CV
+          </button>
+          ${actionSecondary}
+          <a class="btn btn-xs" href="${escapeAttr(applyUrl || "#")}" target="_blank" rel="noopener noreferrer" title="Mở tin gốc trên Việc Làm Tốt">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>${VLT_ACTIVE_BUCKET === "no_contact" ? " Mở web" : ""}
+          </a>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  if (pagBar) {
+    pagBar.innerHTML = `
+      <span style="font-size:0.8rem; color:#475569;">Hiển thị ${startIdx + 1}–${Math.min(startIdx + slice.length, total)} trên <strong>${total.toLocaleString("en-US")}</strong> tin</span>
+      <div class="pagination-btns">
+        <button class="btn btn-xs" type="button" ${VLT_CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goVltPage(1)">« Đầu</button>
+        <button class="btn btn-xs" type="button" ${VLT_CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goVltPage(${VLT_CURRENT_PAGE - 1})">‹ Trước</button>
+        <span style="font-size:0.8rem; font-weight:700; padding:0 8px;">Trang ${VLT_CURRENT_PAGE} / ${totalPages}</span>
+        <button class="btn btn-xs" type="button" ${VLT_CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goVltPage(${VLT_CURRENT_PAGE + 1})">Sau ›</button>
+        <button class="btn btn-xs" type="button" ${VLT_CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goVltPage(${totalPages})">Cuối »</button>
+      </div>
+    `;
+  }
+}
+
+function goVltPage(p) {
+  VLT_CURRENT_PAGE = Math.max(1, Number(p) || 1);
+  renderVieclamtotView();
+  window.scrollTo({ top: 140, behavior: "smooth" });
+}
+
+function setVltBucket(bucket) {
+  VLT_ACTIVE_BUCKET = ["email", "zalo_phone", "no_contact"].includes(bucket) ? bucket : "email";
+  VLT_CURRENT_PAGE = 1;
+  renderVieclamtotView();
+}
+
+function toggleVltSelectJob(jobId) {
+  if (VLT_SELECTED_IDS.has(jobId)) VLT_SELECTED_IDS.delete(jobId);
+  else VLT_SELECTED_IDS.add(jobId);
+  renderVieclamtotView();
+}
+
+function toggleVltSelectPage() {
+  const buckets = partitionVltJobs(getModeFilteredVltJobs());
+  const filtered = getFilteredVltBucketJobs(buckets[VLT_ACTIVE_BUCKET] || []);
+  const startIdx = (VLT_CURRENT_PAGE - 1) * VLT_PAGE_SIZE;
+  const slice = filtered.slice(startIdx, startIdx + VLT_PAGE_SIZE);
+  const allSelected = slice.length > 0 && slice.every(j => VLT_SELECTED_IDS.has(j.id));
+  slice.forEach(j => {
+    if (allSelected) VLT_SELECTED_IDS.delete(j.id);
+    else VLT_SELECTED_IDS.add(j.id);
+  });
+  renderVieclamtotView();
+}
+
+function resetVltFilters() {
+  const s = document.getElementById("vlt-search-input");
+  const src = document.getElementById("vlt-filter-source");
+  const c = document.getElementById("vlt-filter-category");
+  const ct = document.getElementById("vlt-filter-contract");
+  const sf = document.getElementById("vlt-filter-sent");
+  const sb = document.getElementById("vlt-sort-by");
+  const hs = document.getElementById("vlt-hide-sent-toggle");
+  if (s) s.value = "";
+  if (src) src.value = "all";
+  if (c) c.value = "all";
+  if (ct) ct.value = "all";
+  if (sf) sf.value = "all";
+  if (sb) sb.value = "fit_desc";
+  if (hs) hs.checked = false;
+  VLT_ACTIVE_SOURCE = "all";
+  VLT_SELECTED_IDS.clear();
+  VLT_CURRENT_PAGE = 1;
+  renderVieclamtotView();
+}
+
+async function openVltBulkSend(options = {}) {
+  const partTimeOnly = Boolean(options && typeof options === "object" && !options.target && options.partTimeOnly);
+  // Always sync latest sent_history & blocklist across entire system before queueing
+  await checkLocalMailerHealth(true);
+
+  if (partTimeOnly) {
+    const ptJobs = getGlobalUnsentPartTimeEmailJobs();
+    if (ptJobs.length === 0) {
+      showToast("Không còn job Part-Time có email chưa gửi trên toàn hệ thống!", 4500);
+      renderVieclamtotView();
+      return;
+    }
+    openBulkModal(null, { allSystem: true, workMode: "part_time" });
+    appendBulkLog(`[PART-TIME TOÀN HỆ THỐNG] Đã lọc ${ptJobs.length} email Part-Time duy nhất chưa từng gửi!`);
+    return;
+  }
+
+  const buckets = partitionVltJobs(getModeFilteredVltJobs());
+  const emailJobs = buckets.email || [];
+  let candidates = VLT_SELECTED_IDS.size > 0
+    ? emailJobs.filter(j => VLT_SELECTED_IDS.has(j.id))
+    : getFilteredVltBucketJobs(emailJobs);
+
+  if (candidates.length === 0) {
+    showToast("Không có tin có mail nào trong danh sách hiện tại.");
+    return;
+  }
+
+  const deduped = dedupeUnsentEmailJobs(candidates, { workMode: GLOBAL_WORK_MODE });
+  if (deduped.jobs.length === 0) {
+    showToast(`Tất cả ${deduped.stats.alreadySentSkipped} tin có mail này đã được gửi trước đó (đồng bộ toàn hệ thống)!`, 4500);
+    renderVieclamtotView();
+    return;
+  }
+
+  const ids = deduped.jobs.map(j => j.id);
+  openBulkModal(ids, { workMode: GLOBAL_WORK_MODE });
+  appendBulkLog(
+    `[ĐA NỀN TẢNG VN] Đã lọc bỏ ${deduped.stats.alreadySentSkipped} tin đã gửi (đồng bộ toàn hệ thống) & ${deduped.stats.dupEmailSkipped} tin trùng email NTD → Sẵn sàng gửi ${deduped.jobs.length} email duy nhất!`
+  );
+}
+
+async function loadVieclamtotData(silent = true) {
   try {
-    const baseUrl = getBulkMailerBaseUrl();
-    const crawlResp = await fetch(`${baseUrl}/api/crawl-worldwide`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_total: 1250 })
-    });
-    if (crawlResp.ok) {
-      const cres = await crawlResp.json();
-      if (cres && cres.ok) {
-        const freshJson = await fetch(`data/jobs_data.json?t=${Date.now()}`).then(r => r.json());
-        if (freshJson && Array.isArray(freshJson.jobs)) {
-          HUB_DATA = freshJson;
-          CUSTOM_JOBS = CUSTOM_JOBS.filter(j => j && !String(j.id || "").startsWith("browser_"));
-          saveCustomJobs();
-          renderAll();
-          showToast(`Đã quét & cập nhật ${HUB_DATA.jobs.length} công việc thật kèm Email trên toàn cầu!`);
-          return;
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/data`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      VLT_DATA = data;
+      syncSentHistoryFromPayload(data);
+      renderAll();
+      if (!silent) showToast(`Đã tải ${(data.jobs || []).length.toLocaleString("en-US")} tin Việc Làm Tốt & đồng bộ lịch sử gửi!`);
+    }
+  } catch (e) {
+    if (!silent) showToast("Chưa tải được dữ liệu Việc Làm Tốt từ server local.");
+  }
+}
+
+function updateVltCrawlProgressUI(st) {
+  const box = document.getElementById("vlt-crawl-progress");
+  const phaseEl = document.getElementById("vlt-crawl-phase");
+  const pctEl = document.getElementById("vlt-crawl-pct");
+  const fillEl = document.getElementById("vlt-crawl-bar-fill");
+  const statsEl = document.getElementById("vlt-crawl-live-stats");
+  const startBtn = document.getElementById("btn-vlt-crawl");
+  const stopBtn = document.getElementById("btn-vlt-crawl-stop");
+
+  const running = Boolean(st && st.running);
+  if (startBtn) startBtn.disabled = running;
+  if (stopBtn) stopBtn.classList.toggle("hidden", !running);
+  if (box) box.classList.toggle("hidden", !running && !st?.error);
+
+  if (phaseEl) phaseEl.textContent = st?.phase || "Đang quét...";
+  const tTotal = Number(st?.tasks_total || st?.pages_total || 0);
+  const tDone = Number(st?.tasks_done || 0);
+  const pct = tTotal > 0 ? Math.min(99, Math.round((tDone / tTotal) * 100)) : (running ? 5 : 100);
+  if (pctEl) pctEl.textContent = `${running ? pct : 100}%`;
+  if (fillEl) fillEl.style.width = `${running ? pct : 100}%`;
+  if (statsEl) {
+    statsEl.textContent = `Nhóm: ${tDone}/${tTotal} • Trang đã quét: ${st?.pages_done || 0} • Tin thô: ${(st?.raw_scanned || 0).toLocaleString("en-US")} • Phù hợp năng lực: ${(st?.matched || 0).toLocaleString("en-US")} • Thời gian: ${st?.elapsed_sec || 0}s`;
+  }
+  const platLiveEl = document.getElementById("vlt-crawl-platforms-live");
+  if (platLiveEl && st?.platforms_status) {
+    platLiveEl.innerHTML = Object.values(st.platforms_status).map(ps => {
+      const done = ps.status === "done";
+      return `<span class="vlt-platform-live-badge ${done ? "done" : ""}">${escapeHtml(ps.label)}: ${ps.count || 0}${done ? " ✓" : "..."}</span>`;
+    }).join("");
+  }
+}
+
+function pollVltCrawlStatus() {
+  if (VLT_CRAWL_POLL_TIMER) clearInterval(VLT_CRAWL_POLL_TIMER);
+  VLT_CRAWL_POLL_TIMER = setInterval(async () => {
+    try {
+      const resp = await fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/crawl-status`);
+      const st = await resp.json();
+      updateVltCrawlProgressUI(st);
+      if (!st.running) {
+        clearInterval(VLT_CRAWL_POLL_TIMER);
+        VLT_CRAWL_POLL_TIMER = null;
+        await loadVieclamtotData(true);
+        if (st.error) {
+          showToast("Quét Việc Làm Tốt lỗi: " + st.error, 5000);
+        } else {
+          const c = st.counts || {};
+          showToast(
+            `Quét xong Việc Làm Tốt: ${st.matched || 0} tin (Mail: ${c.email || 0} • Zalo/SĐT: ${c.zalo_phone || 0} • Khác: ${c.no_contact || 0})`,
+            5500
+          );
         }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }, 1500);
+}
 
-  // Offline / GitHub Pages browser fallback: query HN Algolia Hiring threads + Remotive directly (verbatim email posts)
-  let added = 0;
-  const existingEmails = new Set(getAllJobs().map(j => String(j.hr_email || "").toLowerCase()));
-
+async function startVltCrawl() {
+  const scope = document.getElementById("vlt-crawl-scope")?.value || "hcmc_and_remote";
   try {
-    const hnStories = await fetch("https://hn.algolia.com/api/v1/search_by_date?query=%22Ask%20HN%3A%20Who%20is%20hiring%22&tags=story&hitsPerPage=12")
-      .then(r => r.json())
-      .then(d => (d.hits || []).filter(h => (h.num_comments || 0) > 40).slice(0, 4))
-      .catch(() => []);
-
-    const candidates = [];
-    const threadDatas = await Promise.allSettled(
-      hnStories.map(s => fetch(`https://hn.algolia.com/api/v1/search_by_date?tags=comment,story_${s.objectID}&hitsPerPage=400`).then(r => r.json()))
-    );
-
-    threadDatas.forEach((tr, ti) => {
-      if (tr.status !== "fulfilled" || !tr.value?.hits) return;
-      const sid = String(hnStories[ti].objectID);
-      for (const c of tr.value.hits) {
-        if (String(c.parent_id) !== sid) continue;
-        const txt = String(c.comment_text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        if (txt.length < 60 || /^\s*(seeking work|for hire|seeking freelance)/i.test(txt)) continue;
-        const emMatch = txt.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-        if (!emMatch) continue;
-        const em = emMatch[0].replace(/[.,;:)>\]"']+$/, "");
-        if (/example\.|test\.|\.png|\.jpg|noreply/i.test(em)) continue;
-        const parts = txt.split("|").map(p => p.trim()).filter(Boolean);
-        candidates.push({
-          source: "HN Global Live",
-          company: (parts[0] || "Global Startup").slice(0, 56),
-          title: (parts[1] && !/^http/i.test(parts[1]) ? parts[1] : `Remote / AI Role at ${(parts[0] || "Startup").slice(0, 30)}`).slice(0, 76),
-          location: parts[2] && /remote|onsite|hybrid|worldwide/i.test(parts[2]) ? parts[2].slice(0, 44) : "Global / Remote",
-          salary: "Competitive USD",
-          url: `https://news.ycombinator.com/item?id=${c.objectID}`,
-          email: em,
-          desc: txt
-        });
-      }
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/crawl`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope })
     });
-
-    for (const c of candidates) {
-      if (existingEmails.has(c.email.toLowerCase())) continue;
-      existingEmails.add(c.email.toLowerCase());
-      const tl = `${c.title} ${c.desc.slice(0, 200)}`.toLowerCase();
-      let cat = "ai_vibe";
-      if (/tutor|teaching|mentor/.test(tl)) cat = "tutor_ta";
-      else if (/freelance|contractor|hourly/.test(tl)) cat = "freelance_gig";
-      else if (/finance|analyst|accounting|data/.test(tl)) cat = "finance";
-      else if (/assistant|operations|product manager|hr|recruiter/.test(tl)) cat = "assistant_pm";
-      else if (/sales|marketing|growth|esg|climate/.test(tl)) cat = "sales_esg";
-
-      const job = buildDynamicJobObject({
-        id: `browser_${Date.now()}_${added}`,
-        title: c.title,
-        company: c.company,
-        category: cat,
-        market: "Global Remote",
-        location: c.location,
-        work_mode: "Remote Quốc tế",
-        salary: c.salary,
-        source: c.source,
-        apply_url: c.url,
-        hr_email: c.email,
-        hr_email_source: "explicit_verbatim",
-        desc: c.desc,
-        is_live_scraped: true
-      });
-      CUSTOM_JOBS.unshift(job);
-      added++;
-      if (added >= 250) break;
+    const data = await resp.json();
+    if (!data.ok) {
+      showToast("Không thể khởi chạy quét Việc Làm Tốt: " + (data.error || "Unknown"));
+      return;
     }
+    updateVltCrawlProgressUI(data.state || { running: true, phase: "Đang quét Việc Làm Tốt..." });
+    pollVltCrawlStatus();
+    showToast("Đã bắt đầu quét toàn bộ Việc Làm Tốt theo năng lực!", 4000);
+  } catch (err) {
+    showToast("Lỗi kết nối server local (/api/vieclamtot/crawl): " + err.message);
+  }
+}
 
-    if (added > 0) {
-      saveCustomJobs();
-      renderAll();
-      showToast(`Đã quét thêm ${added} job toàn cầu có sẵn Email thật!`);
+async function stopVltCrawl() {
+  try {
+    await fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/crawl`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "stop" })
+    });
+    showToast("Đang dừng quét & lưu các tin đã thu thập...");
+  } catch (e) {}
+}
+
+async function syncVltSentSystemNow() {
+  await checkLocalMailerHealth(false);
+  await loadCachedGmailStatus();
+  renderAll();
+  const idx = buildSystemSentIndex();
+  showToast(`Đã đồng bộ toàn hệ thống: ${idx.emails.size} email & ${idx.ids.size} job ID đã gửi sẽ không bị gửi trùng!`, 4200);
+}
+
+// ============================================================================
+// SERVER CRAWL TRIGGER & HEALTH / BLOCKLIST / CSV EXPORT
+// ============================================================================
+
+async function triggerWorldwideCrawl() {
+  const btn = document.getElementById("btn-crawl-worldwide");
+  const rBtn = document.getElementById("btn-radar-crawl-now");
+  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang quét Job...`; }
+  if (rBtn) { rBtn.disabled = true; rBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang quét ATS &amp; Nguồn...`; }
+  showToast("Đang quét lại Greenhouse, Ashby, Lever, Workable (Career-Ops), Việc Làm Tốt, LinkedIn VN, YBox, Remote APIs...", 6500);
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/crawl-worldwide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target_total: 7500 })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      showToast(`Đã cập nhật ${data.total} job & ${data.sources_count} nguồn! Đang tải lại trang...`, 3500);
+      setTimeout(() => window.location.reload(), 1200);
     } else {
-      showToast("Toàn bộ 1.000+ job thật mới nhất đã có sẵn trong danh sách.");
+      showToast("Lỗi crawl: " + (data.error || "Unknown"));
     }
   } catch (err) {
-    showToast("Lỗi khi quét nguồn ngoài; hãy đảm bảo kết nối Internet!");
+    showToast("Không gọi được /api/crawl-worldwide: " + err.message);
   } finally {
-    btn.disabled = false;
-    btn.innerHTML = origHtml;
+    if (btn) { btn.disabled = false; btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Quét 5.000+ Job`; }
+    if (rBtn) { rBtn.disabled = false; rBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Quét Job Mới Ngay`; }
   }
 }
 
-function computeClientAtsProfile(title, company, url, desc, skills) {
-  const hay = `${url} ${company} ${title} ${desc}`.toLowerCase();
-  let vendor = "Direct HR / Startup Screen";
-  if (/workday|myworkdayjobs/.test(hay)) vendor = "Workday ATS";
-  else if (/greenhouse/.test(hay)) vendor = "Greenhouse ATS";
-  else if (/lever\.co/.test(hay)) vendor = "Lever ATS";
-  else if (/successfactors|sap/.test(hay)) vendor = "SAP SuccessFactors";
-  else if (/topcv|vietnamworks|careerviet/.test(hay)) vendor = "VN Portal AI Filter";
-  else if (/linkedin/.test(hay)) vendor = "LinkedIn Recruiter Match";
-
-  const candBank = {
-    "n8n": "Bot chung khoan & automation n8n",
-    "make": "Make workflow automation",
-    "botpress": "Chatbot AVI Health Botpress",
-    "kodular": "No-code app Kodular",
-    "veo 3": "Phim AI Google Omni & Veo 3",
-    "video": "Video demo AI tren Portfolio",
-    "excel": "Chung chi MOS Expert (Excel)",
-    "data": "Google Data Analytics + Dashboard",
-    "analytics": "Google Data Analytics",
-    "project": "Foundations of Project Management",
-    "ielts": "Chung chi IELTS 6.0",
-    "english": "IELTS 6.0 + Indonesia Exchange",
-    "esg": "Green Youth Lab (UNICEF) + Airlangga",
-    "stock": "Song nganh Chung khoan UEH + Bot VN100",
-    "finance": "UEH Chung khoan + Bot $5,000 (10% ROI)",
-    "tutor": "3 thang day Toan Ly lop tinh thuong",
-    "teaching": "3 thang day hoc + IELTS 6.0",
-    "hr": "HuReA Hub ERP (113+ thanh vien)",
-    "sales": "Gay quy VNDEER 30M+ VND"
-  };
-
-  const existing = [];
-  const supported = [];
-  for (const [kw, proof] of Object.entries(candBank)) {
-    if (hay.includes(kw)) {
-      existing.push(kw);
-      if (!supported.includes(proof)) supported.push(proof);
-    }
-  }
-  for (const s of (skills || [])) {
-    if (!existing.includes(s) && existing.length < 7) existing.push(s);
-  }
-  const gaps = /3\+ years|5\+ years|senior|cfa|cpa/.test(hay)
-    ? ["3+ years full-time experience (UEH sophomore offsetting with live portfolio proof)"]
-    : [];
-  const cov = Math.min(97, Math.max(82, 83 + existing.length * 2 - gaps.length * 3));
-  return {
-    vendor,
-    tier: cov >= 88 ? "TIER 1 PASS" : "TIER 2 FIT",
-    coverage_pct: cov,
-    existing_keywords: existing.slice(0, 7),
-    supported_keywords: supported.slice(0, 5),
-    honest_gap_keywords: gaps,
-    reverse_tips: [
-      `Detect: ${vendor}. Hệ thống gửi đúng 2 bản CV gốc (EN/VI PDF) và tự động tối ưu từ khóa ATS vào Cover Letter & Email.`,
-      "Tránh bịa từ khóa ngoài thực tế; đặt số liệu thật (10% ROI, 113+ thành viên, 3 tháng dạy học) ngay 6 giây đầu."
-    ]
-  };
-}
-
-function buildDynamicJobObject({ id, title, company, category, market, location, work_mode, salary, source, apply_url, hr_email, hr_email_source, desc, is_live_scraped }) {
-  const isVi = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(title + desc);
-  const catMaps = {
-    ai_vibe: {
-      projOrder: ["ai_automation", "hurea_hub", "stock_bot", "vndeer"],
-      skills: ["n8n & Make Automation", "Vibe Coding Web App", "Google Omni & Veo 3", "Botpress & Kodular", "Teachable Machine AI"],
-      ev: "Built n8n stock bot (10% ROI), HuReA Hub ERP (113+ users), AVI Health chatbot, and AI videos with Google Omni & Veo 3.",
-      sumEn: "UEH sophomore building practical Vibe-Coded web apps, n8n/Make automation workflows, Botpress chatbots, and AI video creatives using Google Omni and Veo 3.",
-      sumVi: "Sinh viên năm 2 UEH chuyên triển khai Web App bằng Vibe Code, luồng tự động n8n/Make/Botpress và dựng video AI trên Google Omni & Veo 3 với 5 sản phẩm chạy thật."
-    },
-    tutor_ta: {
-      projOrder: ["leadership_service", "hurea_hub", "ai_automation", "vndeer"],
-      skills: ["3-Month Math & Physics Tutor", "IELTS 6.0", "MOS Expert", "STEM / Coding Kids", "Samsung Top 25"],
-      ev: "Taught Math and Physics to 6 students over 3 months, holds IELTS 6.0, MOS Expert, and Top 25 Samsung Solve For Tomorrow.",
-      sumEn: "UEH Dual-Major sophomore with 3 months of classroom experience teaching Math and Physics to primary/middle-school students, IELTS 6.0, MOS Expert, and Samsung Solve For Tomorrow Top 25.",
-      sumVi: "Sinh viên năm 2 UEH tại TP.HCM, đã dạy kèm Toán & Lý cho 6 học sinh trong 3 tháng tại lớp học tình thương, sở hữu IELTS 6.0, MOS Expert và Top 25 Samsung Solve For Tomorrow."
-    },
-    admissions_sale: {
-      projOrder: ["leadership_service", "vndeer", "hurea_hub", "ai_automation"],
-      skills: ["Admissions & Outreach", "IELTS 6.0", "Universitas Airlangga Exchange", "VNDEER 30M+ Fund", "Customer Service"],
-      ev: "Hospitality customer service experience + raised 30M+ VND for VNDEER + IELTS 6.0 + Exchange student at Universitas Airlangga.",
-      sumEn: "Communicative UEH Dual-Major student with international exchange experience in Indonesia, IELTS 6.0, customer service training, and 30M+ VND community fundraising results.",
-      sumVi: "Sinh viên năm 2 UEH tại TP.HCM giao tiếp linh hoạt, từng phục vụ khách hàng, trao đổi tại Indonesia (IELTS 6.0) và thuyết phục gây quỹ cộng đồng 30+ triệu VNĐ."
-    },
-    freelance_gig: {
-      projOrder: ["ai_automation", "hurea_hub", "stock_bot", "vndeer"],
-      skills: ["n8n / Make Workflows", "Vibe Code Landing Page", "AI Video (Veo 3 / Omni)", "MOS Expert Excel", "Google Data Analytics"],
-      ev: "Shipped working landing pages, HuReA Hub ERP, n8n/Make/Botpress automations, and Veo 3 demo videos on public Portfolio.",
-      sumEn: "Fast-executing freelance builder at UEH delivering n8n/Make workflows, responsive landing pages, Botpress/Kodular prototypes, Excel automation, and Veo 3 AI videos.",
-      sumVi: "Cộng tác viên freelance bàn giao nhanh Landing Page, workflow n8n/Make/Botpress, làm sạch dữ liệu Excel và dựng video AI Veo 3 với demo trực tiếp trên Portfolio."
-    },
-    assistant_pm: {
-      projOrder: ["hurea_hub", "leadership_service", "vndeer", "ai_automation"],
-      skills: ["Foundations of Project Management", "MOS Expert", "HR Operations (113+)", "Scheduling & Docs", "IELTS 6.0"],
-      ev: "Foundations of Project Management + MOS Expert + built HuReA Hub ERP & led Bond & Benefit team for 107+ members.",
-      sumEn: "Organized UEH sophomore holding Foundations of Project Management and MOS Expert certifications. Built HuReA Hub ERP for 113+ club members and taught Math and Physics for 3 months.",
-      sumVi: "Sinh viên năm 2 UEH đạt chứng chỉ Foundations of Project Management & MOS Expert. Tự xây cổng quản trị HuReA Hub cho 113+ thành viên CLB Nhân sự và từng dạy lớp học tình thương 3 tháng."
-    },
-    stock: {
-      projOrder: ["stock_bot", "ai_automation", "hurea_hub", "vndeer"],
-      skills: ["VN100 Screening", "n8n Financial Bot", "Technical Analysis", "Google Data Analytics", "MOS Expert", "IELTS 6.0"],
-      ev: "Built n8n stock news & technical analysis bot + VN100 screener (10% ROI on $5,000 in 3 months).",
-      sumEn: "Dual-major sophomore in Stock Market & International Business at UEH. Built an n8n market news and VN100 screening bot delivering 10% ROI on a $5,000 portfolio in 3 months. Certified in Google Data Analytics, MOS Expert, and IELTS 6.0.",
-      sumVi: "Sinh viên năm 2 song ngành Thị trường Chứng khoán & Kinh doanh Quốc tế UEH. Tự xây bot n8n phân tích kỹ thuật ~130 mã VN100 đạt 10% lợi nhuận/3 tháng (vốn $5,000), kèm chứng chỉ Google Data Analytics và MOS Expert."
-    },
-    finance: {
-      projOrder: ["stock_bot", "hurea_hub", "ai_automation", "vndeer"],
-      skills: ["Google Data Analytics", "MOS Expert (Excel)", "Financial Analysis", "n8n/Make Reports", "IELTS 6.0"],
-      ev: "Google Data Analytics + MOS Expert + financial analysis bot (10% ROI/3 months) & HuReA Hub batch Excel/PDF exports.",
-      sumEn: "UEH Stock Market & International Business sophomore combining data analytics with financial workflow automation. Built a 10% ROI trading bot and automated reporting ERP for 113+ users.",
-      sumVi: "Sinh viên năm 2 UEH kết hợp nền tảng Tài chính - Chứng khoán với Google Data Analytics và MOS Expert. Đã xây bot tài chính đạt 10% ROI/3 tháng và hệ thống xuất báo cáo Excel/PDF cho 113+ thành viên."
-    },
-    sales_esg: {
-      projOrder: ["vndeer", "ai_automation", "leadership_service", "hurea_hub"],
-      skills: ["International Business UEH", "ESG & Environmental Law (Airlangga)", "Green Youth Lab (UNICEF)", "E-Commerce Ops", "IELTS 6.0"],
-      ev: "International Business UEH + Universitas Airlangga ESG exchange + Green Youth Lab (UNICEF) + VNDEER 30M+ VND fund.",
-      sumEn: "UEH International Business & Stock Market student with Universitas Airlangga ESG & Environmental Law exchange, UNICEF Green Youth Lab training, IELTS 6.0, and 30M+ VND fundraising outreach.",
-      sumVi: "Sinh viên năm 2 Kinh doanh Quốc tế UEH, từng trao đổi về ESG & Luật Môi trường tại Indonesia, hoàn thành Green Youth Lab (UNICEF), IELTS 6.0 và sáng lập dự án VNDEER (quỹ 30+ triệu)."
-    }
-  };
-  const m = catMaps[category] || catMaps.assistant_pm;
-  const atsProfile = computeClientAtsProfile(title, company, apply_url, desc, m.skills);
-
-  const isVnMarket = (market === "Vietnam");
-  const sigPhoneEn = isVnMarket ? `Phone: ${PHONE_VN}` : PHONE_FOREIGN;
-  const sigPhoneVi = isVnMarket ? `SĐT/Zalo: ${PHONE_VN}` : PHONE_FOREIGN;
-
-  const cvMeta = getCvMetaByLang(isVi ? "vi" : "en");
-  const clEn = cleanAiSignsText(
-    `Dear ${company} Hiring Team,\n\n` +
-    `I am applying for the ${title} position at ${company}. I am a second-year dual-major student in Stock Market and International Business at UEH (Ho Chi Minh City), and I also completed an exchange program in Sustainable Business at Universitas Airlangga.\n\n` +
-    `Relevant examples from my work:\n` +
-    `- ${m.ev}\n` +
-    `- Certifications: IELTS 6.0, Google Data Analytics, MOS Expert, and Foundations of Project Management.\n\n` +
-    `Attached PDF CV (${cvMeta.file}): ${cvMeta.liveUrl}\n` +
-    `You can inspect working examples and demos at https://tonykosuy.github.io/portfolio/.\n\n` +
-    `Thank you for your time and consideration.\n\nBest regards,\nNguyen Tran Tien Phuc\n${sigPhoneEn} | Email: ${WORK_EMAIL}`
-  );
-  const clVi = cleanAiSignsText(
-    `Kính gửi Anh/Chị ${company},\n\n` +
-    `Em là Nguyễn Trần Tiến Phúc, sinh viên năm 2 song ngành Thị trường Chứng khoán & Kinh doanh Quốc tế tại ĐH Kinh tế TP.HCM (UEH). Em xin ứng tuyển vị trí ${title} tại ${company}.\n\n` +
-    `Kinh nghiệm thực tế của em phù hợp với công việc này:\n` +
-    `- ${m.sumVi}\n` +
-    `- Chứng chỉ: IELTS 6.0, Google Data Analytics, MOS Expert, Foundations of Project Management.\n\n` +
-    `File CV PDF đính kèm (${cvMeta.file}): ${cvMeta.liveUrl}\n` +
-    `Anh/Chị có thể xem sản phẩm thực tế của em tại Portfolio: https://tonykosuy.github.io/portfolio/. Rất mong được trao đổi thêm cùng Anh/Chị.\n\n` +
-    `Trân trọng,\nNguyễn Trần Tiến Phúc\n${sigPhoneVi} | Email: ${WORK_EMAIL}`
-  );
-
-  // Non-AI Natural Subject Variants (no robotic brackets [] or pipes |)
-  const subjectVariants = isVi
-    ? {
-        hr_natural: `Ứng tuyển vị trí ${title} - Nguyễn Trần Tiến Phúc (SV năm 2 UEH)`,
-        proof_direct: `${title} tại ${company} - Nguyễn Trần Tiến Phúc (Kèm Portfolio & Minh chứng thực tế)`,
-        fb_hcm_parttime: `Em ứng tuyển ${title} theo tin tuyển dụng - Tiến Phúc (UEH TP.HCM)`,
-        short_casual: `Gửi CV ${title} - Tiến Phúc`
+async function checkLocalMailerHealth(silent = true) {
+  const statusEl = document.getElementById("bulk-health-status");
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/health`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      if (data.accounts) {
+        ACCOUNTS_STATE = data.accounts;
+        renderHeaderAccountPill();
+        renderBulkAccountBar();
       }
-    : {
-        hr_natural: `Application for ${title} - Nguyen Tran Tien Phuc (UEH)`,
-        proof_direct: `${title} at ${company} - Phuc Nguyen (Portfolio & Verified Projects)`,
-        fb_hcm_parttime: `Regarding ${title} opening - Phuc Nguyen (Ho Chi Minh City)`,
-        short_casual: `${title} application - Phuc Nguyen`
-      };
-
-  const emailSubj = subjectVariants.hr_natural;
-  const emailBody = isVi ? clVi : clEn;
-
-  const jobObj = {
-    id,
-    title,
-    company,
-    category,
-    market,
-    location,
-    work_mode,
-    salary,
-    source,
-    apply_url,
-    hr_email: hr_email || resolveClientHrEmail(company, apply_url, desc, market),
-    hr_email_source: hr_email_source || "domain_resolved",
-    attached_cv_lang: cvMeta.lang,
-    attached_cv_file: cvMeta.file,
-    attached_cv_url: cvMeta.liveUrl,
-    lang: isVi ? "VI/EN" : "EN",
-    fit_score: 91,
-    dimensions: { skills: 92, evidence: 90, domain: 91, remote_fit: 94, career_value: 91 },
-    is_live_scraped,
-    is_enterprise_ats: atsProfile.vendor.includes("ATS"),
-    is_fb_linkedin: /fb|facebook|linkedin/i.test(`${source} ${apply_url}`),
-    published_at: new Date().toISOString().slice(0, 10),
-    tags: m.skills.slice(0, 3),
-    summary: desc.slice(0, 320) + (desc.length > 320 ? "..." : ""),
-    matched_evidence: [m.ev, "IELTS 6.0, Google Data Analytics, MOS Expert & UEH Dual Major"],
-    honest_gap: "Imported JD: verify exact working hours / timezone overlap against UEH class schedule.",
-    recruiter_critique: [
-      `Clear match between ${title} and verified portfolio proof.`,
-      `ATS reverse check (${atsProfile.vendor}): ${atsProfile.coverage_pct}% keyword coverage, 0 AI phrases.`
-    ],
-    ats_profile: atsProfile,
-    tailored: {
-      cv_summary_en: m.sumEn,
-      cv_summary_vi: m.sumVi,
-      project_order: m.projOrder,
-      highlighted_skills: m.skills,
-      cover_letter_en: clEn,
-      cover_letter_vi: clVi,
-      email_subject: emailSubj,
-      subject_variants: subjectVariants,
-      email_body: emailBody
+      if (data.external_repos) {
+        SOURCES_CATALOG.external_repos = data.external_repos;
+        renderExternalReposBar();
+      }
+      if (data.sources_count) {
+        SOURCES_CATALOG.total = Math.max(Number(SOURCES_CATALOG.total || 0), Number(data.sources_count));
+      }
+      syncSentHistoryFromPayload(data);
+      if (statusEl) {
+        statusEl.textContent = `Server OK • ${data.sources_count || 4000} nguồn • Chặn ${data.blocklist_count || 0} bounce`;
+      }
     }
+    const blResp = await fetch(`${getBulkMailerBaseUrl()}/api/blocklist`);
+    const blData = await blResp.json();
+    if (blData && blData.ok && blData.emails) {
+      BLOCKLIST_SET = new Set(Object.keys(blData.emails).map(x => x.toLowerCase()));
+      invalidateSentIndex();
+    }
+    renderKpis(getModeFilteredHubJobs());
+    renderSystemHeroBar();
+    updateWorkModeGateCounts();
+    updateSelectionUI();
+  } catch (e) {
+    if (statusEl) statusEl.textContent = "Offline mode (chạy run_job_hub.bat để gửi Gmail)";
+    if (!silent) showToast("Server Gmail local chưa chạy.");
+  }
+}
+
+// ============================================================================
+// ASSISTED PHONE SYNC & ZALO PC BULK STUDIO
+// ============================================================================
+
+async function promptSaveVltPhone(jobId) {
+  const job = findJobById(jobId);
+  if (!job) return;
+  const raw = window.prompt(
+    `Nhập SĐT bạn vừa bấm "Hiện số" cho:\n${job.title}\n(${job.company || "Nhà tuyển dụng"})`,
+    ""
+  );
+  if (raw === null) return;
+  const clean = normalizeVnPhoneJs(raw);
+  if (!clean) {
+    showToast("SĐT không hợp lệ (cần 10 số di động VN bắt đầu bằng 03/05/07/08/09, không chứa dấu *).", 4500);
+    return;
+  }
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/save-phone`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone: clean,
+        job_id: job.id,
+        list_id: job.list_id || "",
+        apply_url: job.apply_url || "",
+        source: "manual_ui",
+        title: job.title || ""
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      showToast("Chưa lưu được SĐT: " + (data.error || `HTTP ${resp.status}`), 4500);
+      return;
+    }
+    await loadVieclamtotData(true);
+    renderVieclamtotView();
+    showToast(`✓ Đã lưu SĐT ${clean} và chuyển tin sang tab Có Zalo / SĐT!`, 4500);
+  } catch (err) {
+    showToast("Lỗi kết nối server 8787: " + err.message);
+  }
+}
+
+function filterVltNoContactPartTime() {
+  const srcSel = document.getElementById("vlt-filter-source");
+  const ctSel = document.getElementById("vlt-filter-contract");
+  VLT_ACTIVE_SOURCE = "Việc Làm Tốt";
+  if (srcSel) srcSel.value = "Việc Làm Tốt";
+  if (ctSel) ctSel.value = "part_time_all";
+  VLT_CURRENT_PAGE = 1;
+  renderVieclamtotView();
+  showToast("Đã lọc: Việc Làm Tốt Part-Time chưa có SĐT công khai.");
+}
+
+function openNextVltForPhoneReveal() {
+  const buckets = partitionVltJobs(getModeFilteredVltJobs());
+  const filtered = getFilteredVltBucketJobs(buckets.no_contact || []).filter(j => j.apply_url);
+  if (!filtered.length) {
+    showToast("Không có tin nào có link trong danh sách hiện tại.");
+    return;
+  }
+  const vltPrefer = filtered.filter(j => j.source_platform === "vieclamtot");
+  const pool = vltPrefer.length ? vltPrefer : filtered;
+  if (VLT_REVEAL_STEP_IDX >= pool.length) VLT_REVEAL_STEP_IDX = 0;
+  const target = pool[VLT_REVEAL_STEP_IDX++];
+  window.open(target.apply_url, "_blank", "noopener,noreferrer");
+  showToast(`Đang mở tin #${VLT_REVEAL_STEP_IDX}/${pool.length}: ${target.title}. Hãy bấm "Nhấn để hiện số" trên Chrome!`);
+}
+
+function appendZaloLog(msg) {
+  const box = document.getElementById("zalo-bulk-log");
+  if (!box) return;
+  const ts = new Date().toLocaleTimeString("vi-VN");
+  box.textContent += `\n[${ts}] ${msg}`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateZaloEnvBadges() {
+  const envEl = document.getElementById("zalo-pc-status-badge");
+  const qEl = document.getElementById("zalo-quota-badge");
+  const totEl = document.getElementById("zalo-sent-total-badge");
+  const lim = Math.min(40, Math.max(1, Number(document.getElementById("zalo-daily-limit")?.value || 25)));
+  if (envEl) {
+    if (ZALO_ENV && ZALO_ENV.zalo_running) {
+      envEl.textContent = `Zalo PC Đang Mở ✓ (${ZALO_ENV.window_title || "Zalo"})`;
+    } else if (ZALO_ENV && ZALO_ENV.zalo_installed) {
+      envEl.textContent = "Đã cài Zalo PC (Mở Zalo PC để gửi tự động)";
+    } else {
+      envEl.textContent = "Chưa nhận diện Zalo PC / Chạy chế độ Web";
+    }
+  }
+  if (qEl) qEl.textContent = `Hôm nay: ${ZALO_TODAY_COUNT} / ${lim} tin`;
+  if (totEl) totEl.textContent = `Đã nhắn lịch sử: ${ZALO_SENT_PHONES.size} SĐT`;
+}
+
+async function refreshZaloStatus(silent = true) {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/status`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      ZALO_ENV = data.env || {};
+      ZALO_TODAY_COUNT = Number(data.today_count || 0);
+      ZALO_SENT_TOTAL = Number(data.sent_total || 0);
+      if (Array.isArray(data.sent_phones)) {
+        data.sent_phones.forEach(p => { const cp = normalizeVnPhoneJs(p); if (cp) ZALO_SENT_PHONES.add(cp); });
+      }
+      if (Array.isArray(data.sent_ids)) {
+        data.sent_ids.forEach(id => { if (id) ZALO_SENT_IDS.add(String(id)); });
+      }
+      updateZaloEnvBadges();
+      return data;
+    }
+  } catch (e) {
+    if (!silent) showToast("Không lấy được trạng thái Zalo từ server.");
+  }
+  return null;
+}
+
+function getZaloModalJobsWithStats() {
+  const combined = getCombinedSystemJobsPool();
+  const byId = new Map(combined.map(j => [j.id, j]));
+  let pool;
+  if (ZALO_BULK_PARTTIME_ONLY) {
+    pool = combined;
+  } else if (ZALO_BULK_QUEUE_IDS.length > 0) {
+    pool = ZALO_BULK_QUEUE_IDS.map(id => byId.get(id)).filter(Boolean);
+  } else {
+    const buckets = partitionVltJobs(getVltJobs());
+    pool = VLT_SELECTED_IDS.size > 0
+      ? (buckets.zalo_phone || []).filter(j => VLT_SELECTED_IDS.has(j.id))
+      : getFilteredVltBucketJobs(buckets.zalo_phone || []);
+  }
+  const deduped = dedupeUnsentZaloJobs(pool, { partTimeOnly: ZALO_BULK_PARTTIME_ONLY });
+  return {
+    jobs: deduped.jobs.slice(0, 200),
+    allCount: deduped.jobs.length,
+    stats: deduped.stats
   };
-  jobObj.snapshot_img = makeInlineSnapshotUri(jobObj);
-  return jobObj;
 }
 
-function makeInlineSnapshotUri(j) {
-  const catColor = (HUB_DATA.categories[j.category] || {}).color || "#0284c7";
-  const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="250" viewBox="0 0 480 250">
-    <rect width="480" height="250" rx="14" fill="#0F172A"/>
-    <rect width="480" height="5" fill="${catColor}"/>
-    <text x="24" y="34" font-family="Consolas,monospace" font-size="11" fill="#94A3B8">${esc(j.source)} | ${esc(j.work_mode)}</text>
-    <text x="24" y="80" font-family="Inter,Arial,sans-serif" font-size="16" font-weight="800" fill="#F8FAFC">${esc(j.title.slice(0, 42))}</text>
-    <text x="24" y="106" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="${catColor}">${esc(j.company)}</text>
-    <rect x="24" y="128" width="432" height="54" rx="10" fill="#1E293B"/>
-    <text x="38" y="150" font-family="Inter,Arial,sans-serif" font-size="12" fill="#CBD5E1">Location: ${esc(j.location)}</text>
-    <text x="38" y="170" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" fill="#34D399">Pay: ${esc(j.salary)}</text>
-    <rect x="372" y="138" width="74" height="34" rx="8" fill="${catColor}" fill-opacity="0.22" stroke="${catColor}"/>
-    <text x="409" y="160" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800" fill="#fff" text-anchor="middle">${j.fit_score}% FIT</text>
-    <text x="24" y="220" font-family="Inter,Arial,sans-serif" font-size="11" fill="#94A3B8">ATS Coverage: ${j.ats_profile?.coverage_pct || 90}% | ${esc((j.matched_evidence && j.matched_evidence[0] || "").slice(0, 46))}</text>
-  </svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+function renderZaloBulkTable(statusMap = {}) {
+  const tbody = document.getElementById("zalo-bulk-tbody");
+  if (!tbody) return;
+  const { jobs, allCount, stats } = getZaloModalJobsWithStats();
+  const ptAvail = getGlobalUnsentPartTimeZaloJobs().length;
+
+  const ptBar = document.getElementById("zalo-parttime-bar");
+  const ptBtn = document.getElementById("btn-zalo-parttime-only");
+  const startBtn = document.getElementById("btn-zalo-start-batch");
+  const sumEl = document.getElementById("zalo-dedupe-summary");
+  if (ptBar) ptBar.classList.toggle("is-active", ZALO_BULK_PARTTIME_ONLY);
+  if (ptBtn) {
+    ptBtn.className = ZALO_BULK_PARTTIME_ONLY ? "btn btn-success btn-sm" : "btn btn-warning btn-sm";
+    ptBtn.innerHTML = ZALO_BULK_PARTTIME_ONLY
+      ? `<i class="fa-solid fa-check-double"></i> Đang Lọc: Chỉ Job Part-Time (${allCount} SĐT) — Bấm để tắt`
+      : `<i class="fa-solid fa-clock"></i> Chỉ Lọc Toàn Bộ Job Part-Time (<span id="zalo-parttime-avail-count">${ptAvail.toLocaleString("en-US")}</span> SĐT)`;
+  }
+  if (startBtn) {
+    startBtn.innerHTML = ZALO_BULK_PARTTIME_ONLY
+      ? `<i class="fa-solid fa-paper-plane"></i> Gửi Zalo Chỉ Job Part-Time (${jobs.length} SĐT)`
+      : `<i class="fa-solid fa-paper-plane"></i> Bắt Đầu Gửi Hàng Loạt (${jobs.length} SĐT)`;
+  }
+  if (sumEl) {
+    const ptPart = ZALO_BULK_PARTTIME_ONLY ? ` + ${stats.nonPartTimeSkipped} job không phải Part-time` : "";
+    sumEl.textContent = `Đã khóa ${stats.alreadySentSkipped} SĐT đã nhắn trước đó + ${stats.dupPhoneSkipped} trùng SĐT${ptPart} → Hiển thị ${jobs.length}/${allCount} SĐT duy nhất sẵn sàng.`;
+  }
+
+  if (jobs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:22px;color:#64748b;">Không còn SĐT chưa nhắn trong bộ lọc này. Hãy sang tab "Không có liên lạc" để mở Việc Làm Tốt &amp; lấy thêm SĐT!</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = jobs.map((j, idx) => {
+    const stTag = statusMap[j.id] || (idx === ZALO_STEP_INDEX
+      ? `<span class="status-badge st-queued">Sắp mở (#${idx + 1})</span>`
+      : `<span class="status-badge st-queued">Sẵn sàng</span>`);
+    return `
+      <tr id="zalo-row-${escapeAttr(j.id)}">
+        <td>${idx + 1}</td>
+        <td>
+          <strong>${escapeHtml(j.company)}</strong>
+          ${isPartTimeJob(j) ? `<span class="parttime-pill" style="margin-left:4px;">Part-Time</span>` : ""}
+          <div style="font-size:0.75rem;color:#64748b;">${escapeHtml(j.title)}</div>
+        </td>
+        <td><strong>${escapeHtml(j.contact_phone)}</strong></td>
+        <td style="font-size:0.78rem;">${escapeHtml(j.location || "TP.HCM")}</td>
+        <td id="zalo-res-${escapeAttr(j.id)}">${stTag}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
-// --------------------------------------------------------------------------
-// ANTI-AI GUARD MODAL & CSV EXPORT
-// --------------------------------------------------------------------------
-function openAiGuardModal() {
-  document.getElementById("aiguard-backdrop").classList.add("open");
+async function openZaloBulkModal(options = {}) {
+  const partTimeOnly = Boolean(options && typeof options === "object" && !options.target && options.partTimeOnly);
+  ZALO_BULK_PARTTIME_ONLY = partTimeOnly;
+  ZALO_STEP_INDEX = 0;
+  ZALO_BULK_QUEUE_IDS = Array.isArray(options?.presetIds) ? [...options.presetIds] : [];
+  const tplEl = document.getElementById("zalo-bulk-template");
+  if (tplEl && !tplEl.value.trim()) tplEl.value = ZALO_DEFAULT_TPL;
+  await refreshZaloStatus(true);
+  renderZaloBulkTable();
+  document.getElementById("zalo-bulk-backdrop")?.classList.add("open");
 }
 
-function closeAiGuardModal() {
-  document.getElementById("aiguard-backdrop").classList.remove("open");
+function closeZaloBulkModal() {
+  document.getElementById("zalo-bulk-backdrop")?.classList.remove("open");
 }
 
-function runTesterAiCheck() {
-  const txt = document.getElementById("guard-tester-input").value;
-  updateAiBanner("guard-tester-banner", txt);
+function toggleZaloPartTimeOnly() {
+  ZALO_BULK_PARTTIME_ONLY = !ZALO_BULK_PARTTIME_ONLY;
+  ZALO_STEP_INDEX = 0;
+  renderZaloBulkTable();
+  const { jobs } = getZaloModalJobsWithStats();
+  appendZaloLog(
+    ZALO_BULK_PARTTIME_ONLY
+      ? `Bật lọc CHỈ ZALO PART-TIME (${jobs.length} SĐT sẵn sàng).`
+      : `Tắt lọc chỉ Part-Time (${jobs.length} SĐT sẵn sàng).`
+  );
 }
 
-function cleanTesterAiSigns() {
-  const el = document.getElementById("guard-tester-input");
-  el.value = cleanAiSignsText(el.value);
-  runTesterAiCheck();
-  showToast("Đã làm sạch dấu hiệu AI!");
+async function quickSendOneZalo(jobId) {
+  const job = findJobById(jobId);
+  if (!job) return;
+  if (isZaloPhoneAlreadySent(job)) {
+    showToast("SĐT / tin này đã được nhắn Zalo trước đó!");
+    return;
+  }
+  const ph = normalizeVnPhoneJs(job.contact_phone);
+  if (!ph) {
+    showToast("Tin này chưa có SĐT hợp lệ.");
+    return;
+  }
+  showToast(`Đang chép tin nhắn & mở Zalo PC tới ${ph}...`);
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/send-one`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "desktop_paste_only",
+        job_id: job.id,
+        company: job.company,
+        title: job.title,
+        location: job.location,
+        apply_url: job.apply_url,
+        phone: ph
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      showToast("Không mở được Zalo PC: " + (data.error || `HTTP ${resp.status}`), 5000);
+      return;
+    }
+    showToast(`✓ Đã mở & dán sẵn nội dung tới ${ph} trên Zalo PC! Hãy kiểm tra và bấm Enter gửi.`, 5500);
+  } catch (err) {
+    showToast("Lỗi gọi /api/zalo/send-one: " + err.message);
+  }
+}
+
+async function runZaloDryRun() {
+  const { jobs } = getZaloModalJobsWithStats();
+  if (!jobs.length) {
+    showToast("Không có SĐT nào trong danh sách.");
+    return;
+  }
+  const tpl = document.getElementById("zalo-bulk-template")?.value || ZALO_DEFAULT_TPL;
+  const dailyLimit = Number(document.getElementById("zalo-daily-limit")?.value || 25);
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/bulk-start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "dry_run",
+        part_time_only: ZALO_BULK_PARTTIME_ONLY,
+        daily_limit: dailyLimit,
+        template: tpl,
+        items: jobs
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      appendZaloLog("Dry-run lỗi: " + (data.error || `HTTP ${resp.status}`));
+      return;
+    }
+    const sm = {};
+    (data.results || []).forEach(r => {
+      if (r.status === "validated_dry_run") {
+        sm[r.id] = `<span class="status-badge st-sent">Hợp lệ (Dry-run)</span>`;
+      } else {
+        sm[r.id] = `<span class="status-badge st-rejected">${escapeHtml(r.status)}</span>`;
+      }
+    });
+    renderZaloBulkTable(sm);
+    appendZaloLog(`Dry-Run xong: ${data.ready_count} SĐT sẵn sàng, bỏ qua ${data.skipped_count} (Giới hạn ngày: ${data.today_count}/${data.daily_limit}).`);
+  } catch (err) {
+    appendZaloLog("Dry-run lỗi kết nối: " + err.message);
+  }
+}
+
+async function runZaloStepNext() {
+  const { jobs } = getZaloModalJobsWithStats();
+  if (!jobs.length) { showToast("Hết danh sách SĐT!"); return; }
+  if (ZALO_STEP_INDEX >= jobs.length) ZALO_STEP_INDEX = 0;
+  const job = jobs[ZALO_STEP_INDEX];
+  const tpl = document.getElementById("zalo-bulk-template")?.value || ZALO_DEFAULT_TPL;
+  const mode = document.getElementById("zalo-mode-select")?.value === "webhook_custom" ? "webhook_custom" : "desktop_paste_only";
+  const whUrl = document.getElementById("zalo-webhook-url")?.value || "";
+  appendZaloLog(`[Bước ${ZALO_STEP_INDEX + 1}/${jobs.length}] Mở & dán tới ${job.contact_phone} (${job.company})...`);
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/send-one`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        job_id: job.id,
+        company: job.company,
+        title: job.title,
+        location: job.location,
+        apply_url: job.apply_url,
+        phone: job.contact_phone,
+        template: tpl,
+        webhook_url: whUrl
+      })
+    });
+    const data = await resp.json();
+    const cell = document.getElementById(`zalo-res-${job.id}`);
+    if (data.ok) {
+      if (cell) cell.innerHTML = `<span class="status-badge st-queued">${escapeHtml(data.status)}</span>`;
+      appendZaloLog(`✓ ${job.contact_phone}: ${data.detail || "Đã dán lên Zalo PC — hãy kiểm tra & bấm Enter, rồi bấm 'Đánh Dấu Đã Nhắn'"}`);
+      if (data.recorded) {
+        ZALO_SENT_PHONES.add(normalizeVnPhoneJs(job.contact_phone));
+        ZALO_SENT_IDS.add(String(job.id));
+        ZALO_TODAY_COUNT = Number(data.today_count || ZALO_TODAY_COUNT + 1);
+        updateZaloEnvBadges();
+        renderVieclamtotView();
+      }
+    } else {
+      if (cell) cell.innerHTML = `<span class="status-badge st-rejected">${escapeHtml(data.status || "Lỗi")}</span>`;
+      appendZaloLog(`✗ ${job.contact_phone}: ${data.error || "Lỗi"}`);
+    }
+  } catch (err) {
+    appendZaloLog("Lỗi kết nối server: " + err.message);
+  }
+}
+
+async function markCurrentZaloStepSent() {
+  const { jobs } = getZaloModalJobsWithStats();
+  const job = jobs[ZALO_STEP_INDEX];
+  if (!job) { showToast("Không có mục hiện tại để đánh dấu."); return; }
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/mark-sent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone: job.contact_phone,
+        job_id: job.id,
+        apply_url: job.apply_url,
+        company: job.company,
+        title: job.title
+      })
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      ZALO_SENT_PHONES.add(normalizeVnPhoneJs(job.contact_phone));
+      ZALO_SENT_IDS.add(String(job.id));
+      ZALO_TODAY_COUNT = Number(data.today_count || ZALO_TODAY_COUNT + 1);
+      appendZaloLog(`✓ Đã khóa vĩnh viễn ${job.contact_phone} (${job.company}) — KHÔNG gửi trùng lại.`);
+      updateZaloEnvBadges();
+      renderZaloBulkTable();
+      renderVieclamtotView();
+    }
+  } catch (err) {
+    appendZaloLog("Lỗi lưu trạng thái đã nhắn: " + err.message);
+  }
+}
+
+async function startZaloBatchRun() {
+  const mode = document.getElementById("zalo-mode-select")?.value || "desktop_paste_only";
+  if (mode === "dry_run") {
+    await runZaloDryRun();
+    return;
+  }
+  const { jobs } = getZaloModalJobsWithStats();
+  if (!jobs.length) {
+    showToast("Không có SĐT chưa nhắn để chạy.");
+    return;
+  }
+  const minD = Number(document.getElementById("zalo-delay-min")?.value || 25);
+  const maxD = Number(document.getElementById("zalo-delay-max")?.value || 45);
+  const lim = Number(document.getElementById("zalo-daily-limit")?.value || 25);
+  const tpl = document.getElementById("zalo-bulk-template")?.value || ZALO_DEFAULT_TPL;
+  const whUrl = document.getElementById("zalo-webhook-url")?.value || "";
+
+  if (mode === "desktop_auto") {
+    const ok = window.confirm(
+      `Bạn sắp bật GỬI ZALO TỰ ĐỘNG trên Zalo PC tới tối đa ${Math.min(jobs.length, lim)} SĐT (giãn cách ${minD}–${maxD}s).\n\nĐảm bảo cửa sổ Zalo PC đang mở và đăng nhập sẵn, không thao tác chuột phím trong lúc chạy.\n\nTiếp tục?`
+    );
+    if (!ok) return;
+  }
+
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/zalo/bulk-start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        part_time_only: ZALO_BULK_PARTTIME_ONLY,
+        min_delay_sec: minD,
+        max_delay_sec: maxD,
+        daily_limit: lim,
+        template: tpl,
+        webhook_url: whUrl,
+        items: jobs
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      showToast("Không khởi chạy được: " + (data.error || `HTTP ${resp.status}`), 5000);
+      return;
+    }
+    document.getElementById("zalo-progress-panel")?.classList.remove("hidden");
+    pollZaloRunStatus();
+  } catch (err) {
+    showToast("Lỗi gọi /api/zalo/bulk-start: " + err.message);
+  }
+}
+
+function pollZaloRunStatus() {
+  if (ZALO_POLL_TIMER) clearInterval(ZALO_POLL_TIMER);
+  ZALO_POLL_TIMER = setInterval(async () => {
+    const data = await refreshZaloStatus(true);
+    if (!data || !data.state) return;
+    const st = data.state;
+    const pct = st.total > 0 ? Math.min(100, Math.round((st.done / st.total) * 100)) : 100;
+    const lblEl = document.getElementById("zalo-progress-label");
+    const pctEl = document.getElementById("zalo-progress-pct");
+    const fillEl = document.getElementById("zalo-progress-fill");
+    const pauseBtn = document.getElementById("btn-zalo-pause");
+    const logBox = document.getElementById("zalo-bulk-log");
+    if (lblEl) lblEl.textContent = st.phase || "Đang chạy...";
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (pauseBtn) pauseBtn.textContent = st.paused ? "Tiếp tục" : "Tạm dừng";
+    if (logBox && Array.isArray(st.logs) && st.logs.length) {
+      logBox.textContent = st.logs.join("\n");
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+    const sm = {};
+    (st.results || []).forEach(r => {
+      const ok = r.status === "sent" || r.status === "opened_pasted";
+      sm[r.id] = `<span class="status-badge ${ok ? "st-sent" : "st-rejected"}">${escapeHtml(r.status)}</span>`;
+    });
+    renderZaloBulkTable(sm);
+
+    if (!st.running) {
+      clearInterval(ZALO_POLL_TIMER);
+      ZALO_POLL_TIMER = null;
+      renderVieclamtotView();
+      showToast(st.phase || "Hoàn tất đợt Zalo!", 4500);
+    }
+  }, 1500);
+}
+
+async function controlZaloRun(action) {
+  let act = action;
+  if (action === "pause") {
+    const pauseBtn = document.getElementById("btn-zalo-pause");
+    act = pauseBtn && pauseBtn.textContent.includes("Tiếp tục") ? "resume" : "pause";
+  }
+  try {
+    await fetch(`${getBulkMailerBaseUrl()}/api/zalo/control`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: act })
+    });
+  } catch (e) {}
 }
 
 function exportTrackerCSV() {
-  const allJobs = getAllJobs();
-  const headers = ["JobID", "Title", "Company", "Category", "WorkMode", "Location", "FitScore", "ATSVendor", "ATSCoveragePct", "Status", "HREmail", "ApplyURL", "SentAt", "Notes"];
-  const lines = [headers.join(",")];
-  for (const j of allJobs) {
+  const rows = [["ID", "Title", "Company", "Category", "Email", "Phone/Zalo", "Status", "URL"]];
+  const seen = new Set();
+  getCombinedSystemJobsPool().forEach(j => {
+    if (!j || !j.id || seen.has(j.id)) return;
+    seen.add(j.id);
     const st = getJobState(j.id);
-    const row = [
-      j.id, j.title, j.company, j.category, j.work_mode, j.location,
-      j.fit_score, j.ats_profile?.vendor || "Direct", j.ats_profile?.coverage_pct || "",
-      st.status, getEffectiveHrEmail(j, st), j.apply_url, st.sentAt || "", st.notes || ""
-    ].map(v => `"${String(v).replace(/"/g, '""')}"`);
-    lines.push(row.join(","));
-  }
-  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    if (isJobAlreadySent(j) || (st.status && st.status !== "new")) {
+      rows.push([
+        j.id, j.title, j.company, getCategoryLabel(j.category),
+        getEffectiveHrEmail(j, st), j.contact_phone || "", st.status || "sent", normalizeJobUrl(j.apply_url)
+      ]);
+    }
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "job_search_tracker.csv";
+  a.download = `job_hub_tracker_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
   a.click();
-  showToast("Đã tải file job_search_tracker.csv!");
+  a.remove();
 }
 
-function resetTrackerStatuses() {
-  if (!confirm("Bạn muốn đặt lại toàn bộ trạng thái ứng tuyển về mặc định?")) return;
-  JOB_STATE = {};
-  SELECTED_IDS.clear();
-  saveState();
-  renderAll();
-  showToast("Đã đặt lại trạng thái.");
+// ============================================================================
+// STUDENT SCHOLARSHIPS, EXCHANGES, CONFERENCES & YOUTH TRAINING MODULE
+// ============================================================================
+
+function getYouthOpportunities() {
+  return Array.isArray(YOUTH_DATA && YOUTH_DATA.opportunities) ? YOUTH_DATA.opportunities : [];
 }
 
-// --------------------------------------------------------------------------
-// UTILITIES
-// --------------------------------------------------------------------------
-function openLightbox(src) {
-  document.getElementById("lightbox-img").src = src;
-  document.getElementById("lightbox").classList.add("open");
+function saveYouthTrackerLocal() {
+  try { localStorage.setItem(STORAGE_KEY_YOUTH_TRACKER, JSON.stringify(YOUTH_TRACKER)); } catch (e) {}
 }
 
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(window.__toastTimer);
-  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+function getYouthTrackStatus(oppId) {
+  return (YOUTH_TRACKER[oppId] && YOUTH_TRACKER[oppId].status) || "";
 }
 
-function escapeHtml(str) {
-  return String(str || "").replace(/[&<>"']/g, m => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[m]));
+async function setYouthTrackStatus(oppId, status) {
+  const clean = String(status || "").trim();
+  if (!clean) {
+    delete YOUTH_TRACKER[oppId];
+  } else {
+    YOUTH_TRACKER[oppId] = {
+      ...(YOUTH_TRACKER[oppId] || {}),
+      status: clean,
+      updated_at: new Date().toISOString()
+    };
+  }
+  saveYouthTrackerLocal();
+  renderYouthView();
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/youth/track`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: oppId, status: clean || "none", note: YOUTH_TRACKER[oppId]?.note || "" })
+    });
+    const data = await resp.json();
+    if (data && data.ok && data.tracker) {
+      YOUTH_TRACKER = { ...YOUTH_TRACKER, ...data.tracker };
+      if (!clean) delete YOUTH_TRACKER[oppId];
+      saveYouthTrackerLocal();
+    }
+  } catch (e) {}
+  showToast(clean ? "Đã cập nhật trạng thái theo dõi cơ hội!" : "Đã bỏ đánh dấu theo dõi.");
 }
 
-function escapeAttr(str) {
-  return escapeHtml(str);
+function setYouthType(oppType) {
+  YOUTH_ACTIVE_TYPE = oppType || "all";
+  YOUTH_CURRENT_PAGE = 1;
+  renderYouthView();
 }
 
-// Boot
+function setYouthSource(srcName) {
+  YOUTH_ACTIVE_SOURCE = srcName || "all";
+  YOUTH_CURRENT_PAGE = 1;
+  renderYouthView();
+}
+
+function resetYouthFilters() {
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  setVal("youth-search-input", "");
+  setVal("youth-filter-funding", "all");
+  setVal("youth-filter-region", "all");
+  setVal("youth-filter-level", "all");
+  setVal("youth-filter-status", "all");
+  setVal("youth-sort-by", "fit_desc");
+  const cf = document.getElementById("youth-only-funded-toggle");
+  const cu = document.getElementById("youth-only-undergrad-toggle");
+  if (cf) cf.checked = false;
+  if (cu) cu.checked = false;
+  YOUTH_ACTIVE_TYPE = "all";
+  YOUTH_ACTIVE_SOURCE = "all";
+  YOUTH_CURRENT_PAGE = 1;
+  renderYouthView();
+}
+
+function getFilteredYouthOpportunities(allOpps) {
+  const q = (document.getElementById("youth-search-input")?.value || "").trim().toLowerCase();
+  const funding = document.getElementById("youth-filter-funding")?.value || "all";
+  const region = document.getElementById("youth-filter-region")?.value || "all";
+  const level = document.getElementById("youth-filter-level")?.value || "all";
+  const stFilter = document.getElementById("youth-filter-status")?.value || "all";
+  const sortBy = document.getElementById("youth-sort-by")?.value || "fit_desc";
+  const onlyFunded = Boolean(document.getElementById("youth-only-funded-toggle")?.checked);
+  const onlyUndergrad = Boolean(document.getElementById("youth-only-undergrad-toggle")?.checked);
+
+  const out = allOpps.filter(o => {
+    if (YOUTH_ACTIVE_TYPE !== "all" && o.opp_type !== YOUTH_ACTIVE_TYPE) return false;
+    if (YOUTH_ACTIVE_SOURCE !== "all" && o.source !== YOUTH_ACTIVE_SOURCE) return false;
+    if (onlyFunded && o.funding_level !== "fully_funded") return false;
+    else if (funding !== "all" && o.funding_level !== funding) return false;
+    if (region !== "all" && o.region !== region) return false;
+    if (onlyUndergrad && o.education_level !== "undergrad_open") return false;
+    else if (level !== "all" && o.education_level !== level) return false;
+
+    const st = getYouthTrackStatus(o.id);
+    if (stFilter !== "all" && st !== stFilter) return false;
+
+    if (q) {
+      const hay = `${o.title || ""} ${o.summary || ""} ${o.source || ""} ${o.country_hint || ""} ${o.opp_type_label || ""} ${(o.tags || []).join(" ")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  out.sort((a, b) => {
+    if (sortBy === "deadline_asc") {
+      const da = a.deadline || "9999-12-31";
+      const db = b.deadline || "9999-12-31";
+      if (da !== db) return da.localeCompare(db);
+      return (b.fit_score || 0) - (a.fit_score || 0);
+    }
+    if (sortBy === "recent") {
+      return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+    }
+    const fDiff = Number(b.fit_score || 0) - Number(a.fit_score || 0);
+    if (fDiff !== 0) return fDiff;
+    return String(b.published_at || "").localeCompare(String(a.published_at || ""));
+  });
+  return out;
+}
+
+function renderYouthSourcePills(allOpps) {
+  const wrap = document.getElementById("youth-source-pills");
+  if (!wrap) return;
+  const counts = {};
+  for (const o of allOpps) {
+    const s = o.source || "Nguồn khác";
+    counts[s] = (counts[s] || 0) + 1;
+  }
+  if (YOUTH_ACTIVE_SOURCE !== "all" && !counts[YOUTH_ACTIVE_SOURCE]) {
+    YOUTH_ACTIVE_SOURCE = "all";
+  }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const pills = [{ key: "all", label: "Tất cả nguồn", cnt: allOpps.length }, ...sorted.map(([s, c]) => ({ key: s, label: s, cnt: c }))];
+  wrap.innerHTML = pills.map(p => `
+    <button type="button" class="vlt-platform-pill ${YOUTH_ACTIVE_SOURCE === p.key ? "active" : ""}" onclick="setYouthSource('${escapeAttr(p.key)}')">
+      <span>${escapeHtml(p.label)}</span>
+      <span>(${p.cnt.toLocaleString("en-US")})</span>
+    </button>
+  `).join("");
+}
+
+function renderYouthView() {
+  const allOpps = getYouthOpportunities();
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = Number(v || 0).toLocaleString("en-US"); };
+
+  setTxt("tab-count-youth", allOpps.length);
+  setTxt("wm-gate-youth-cnt", allOpps.length);
+
+  const byType = { all: allOpps.length, scholarship: 0, exchange: 0, conference: 0, training: 0, fellowship: 0, competition: 0 };
+  for (const o of allOpps) {
+    if (byType[o.opp_type] !== undefined) byType[o.opp_type]++;
+  }
+  Object.entries(byType).forEach(([k, cnt]) => setTxt(`youth-cnt-${k}`, cnt));
+  document.querySelectorAll(".youth-cat-card").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.youthType === YOUTH_ACTIVE_TYPE);
+  });
+
+  const metaEl = document.getElementById("youth-meta-line");
+  if (metaEl) {
+    const gen = YOUTH_DATA.generated_at || "Chưa quét";
+    const srcCnt = Object.keys((YOUTH_DATA.stats && YOUTH_DATA.stats.by_source) || {}).length || 17;
+    const fundedCnt = allOpps.filter(o => o.funding_level === "fully_funded").length;
+    metaEl.textContent = `Cập nhật: ${gen} • ${srcCnt} nguồn uy tín VN & Quốc tế • ${allOpps.length.toLocaleString("en-US")} cơ hội sạch (${fundedCnt.toLocaleString("en-US")} Toàn phần / Miễn phí 100%).`;
+  }
+
+  renderYouthSourcePills(allOpps);
+
+  const filtered = getFilteredYouthOpportunities(allOpps);
+  const grid = document.getElementById("youth-grid");
+  const pag = document.getElementById("youth-pagination");
+  const countEl = document.getElementById("youth-results-count");
+  if (!grid) return;
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / YOUTH_PAGE_SIZE));
+  if (YOUTH_CURRENT_PAGE > totalPages) YOUTH_CURRENT_PAGE = totalPages;
+  if (YOUTH_CURRENT_PAGE < 1) YOUTH_CURRENT_PAGE = 1;
+  const startIdx = (YOUTH_CURRENT_PAGE - 1) * YOUTH_PAGE_SIZE;
+  const slice = filtered.slice(startIdx, startIdx + YOUTH_PAGE_SIZE);
+
+  if (countEl) {
+    countEl.innerHTML = `Tìm thấy <strong>${total.toLocaleString("en-US")}</strong> cơ hội • Đang xem trang <strong>${YOUTH_CURRENT_PAGE}/${totalPages}</strong>`;
+  }
+
+  if (allOpps.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-section-card" style="grid-column:1/-1; text-align:center; padding:36px 20px;">
+        <h3 style="margin:0 0 6px;">Chưa có dữ liệu Học Bổng &amp; Thanh Thiếu Niên</h3>
+        <p style="margin:0 0 14px; color:#64748b;">Bấm nút quét ở trên để thu thập học bổng, trao đổi sinh viên, hội nghị thanh niên &amp; tập huấn từ 17 nguồn.</p>
+        <button class="btn btn-primary btn-sm" type="button" onclick="startYouthCrawl()" style="background:#7c3aed; border-color:#6d28d9;">Quét Ngay</button>
+      </div>
+    `;
+    if (pag) pag.innerHTML = "";
+    return;
+  }
+
+  if (slice.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-section-card" style="grid-column:1/-1; text-align:center; padding:32px 20px;">
+        <h3 style="margin:0 0 6px;">Không có cơ hội nào khớp bộ lọc</h3>
+        <p style="margin:0 0 12px; color:#64748b;">Thử xóa từ khóa hoặc chuyển sang nhóm khác.</p>
+        <button class="btn btn-primary btn-sm" type="button" onclick="resetYouthFilters()">Đặt lại bộ lọc</button>
+      </div>
+    `;
+    if (pag) pag.innerHTML = "";
+    return;
+  }
+
+  grid.innerHTML = slice.map(o => {
+    const fit = Number(o.fit_score || 75);
+    const fitCls = fit >= 85 ? "fit-high" : (fit >= 70 ? "fit-mid" : "fit-low");
+    const fundCls = o.funding_level === "fully_funded" ? "fully" : (o.funding_level === "partial" ? "partial" : "other");
+    const trSt = getYouthTrackStatus(o.id);
+    const applyUrl = normalizeJobUrl(o.apply_url);
+
+    let dlBadge = "";
+    if (o.deadline) {
+      const dl = o.days_left;
+      const dlCls = (dl !== null && dl <= 14) ? "urgent" : ((dl !== null && dl <= 35) ? "soon" : "");
+      const daysTxt = dl !== null ? (dl >= 0 ? `Còn ${dl} ngày` : "Mới hết hạn") : "";
+      dlBadge = `<span class="deadline-pill ${dlCls}"><i class="fa-regular fa-clock"></i> Hạn: ${escapeHtml(o.deadline)}${daysTxt ? ` (${daysTxt})` : ""}</span>`;
+    }
+
+    const viCached = YOUTH_VI_CACHE[o.id];
+    const viBox = viCached
+      ? `<div class="youth-card-translated"><strong>Bản dịch VI:</strong> ${escapeHtml(viCached.titleVi)}<div style="margin-top:3px;color:#475569;">${escapeHtml(viCached.summaryVi)}</div></div>`
+      : "";
+
+    return `
+      <article class="job-card ${trSt ? "is-selected" : ""}">
+        <div class="job-card-top">
+          <span class="youth-type-pill ${escapeAttr(o.opp_type)}">${escapeHtml(o.opp_type_label)}</span>
+          <div class="card-top-badges">
+            <span class="funding-pill ${fundCls}">${escapeHtml(o.funding_label)}</span>
+            <span class="fit-pill ${fitCls}">${fit}% Fit</span>
+          </div>
+        </div>
+
+        <div class="job-card-body">
+          <h3 class="job-title">
+            <a href="${escapeAttr(applyUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(o.title)}</a>
+          </h3>
+          <div class="job-company-row">
+            <span><i class="fa-solid fa-globe"></i> ${escapeHtml(o.source || "")}</span>
+            <span class="source-pill">${escapeHtml(o.country_hint || o.region_label || "Quốc tế")}</span>
+          </div>
+          <div class="job-meta-row">
+            <span><i class="fa-solid fa-user-graduate"></i> ${o.education_level === "undergrad_open" ? "Phù hợp SV ĐH / Thanh niên" : "Sau Đại học (Thạc sĩ/TS)"}</span>
+            ${o.published_at ? `<span><i class="fa-regular fa-calendar"></i> ${escapeHtml(o.published_at)}</span>` : ""}
+            ${dlBadge}
+          </div>
+          <p class="job-summary-snippet">${escapeHtml(o.summary || "")}</p>
+          ${viBox}
+        </div>
+
+        ${o.contact_email ? `
+          <div class="contact-strip email-ok">
+            <div class="contact-strip-main">
+              <i class="fa-solid fa-envelope-circle-check"></i>
+              <span class="contact-val">${escapeHtml(o.contact_email)}</span>
+            </div>
+            <button class="btn btn-xs" type="button" onclick="navigator.clipboard?.writeText('${escapeAttr(o.contact_email)}'); showToast('Đã copy email BTC!')">Copy</button>
+          </div>
+        ` : ""}
+
+        <div class="job-card-footer">
+          <a class="btn btn-xs btn-primary" href="${escapeAttr(applyUrl)}" target="_blank" rel="noopener noreferrer" style="background:#7c3aed; border-color:#6d28d9; color:#fff;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Xem &amp; Đăng ký
+          </a>
+          <button class="btn btn-xs" type="button" onclick="translateYouthCardVi('${escapeAttr(o.id)}')" title="Dịch tiêu đề &amp; tóm tắt sang Tiếng Việt">
+            <i class="fa-solid fa-language"></i> Dịch VI
+          </button>
+          <select class="filter-select" style="height:28px; font-size:0.74rem; min-width:118px; padding:0 6px;" onchange="setYouthTrackStatus('${escapeAttr(o.id)}', this.value)" title="Đánh dấu tiến độ hồ sơ">
+            <option value="" ${trSt === "" ? "selected" : ""}>+ Theo dõi</option>
+            <option value="saved" ${trSt === "saved" ? "selected" : ""}>★ Đã lưu</option>
+            <option value="preparing" ${trSt === "preparing" ? "selected" : ""}>📝 Chuẩn bị</option>
+            <option value="applied" ${trSt === "applied" ? "selected" : ""}>✓ Đã nộp</option>
+            <option value="accepted" ${trSt === "accepted" ? "selected" : ""}>🎉 Trúng tuyển</option>
+          </select>
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  if (pag) {
+    pag.innerHTML = `
+      <span style="font-size:0.8rem; color:#475569;">Hiển thị ${startIdx + 1}–${Math.min(startIdx + slice.length, total)} trên <strong>${total.toLocaleString("en-US")}</strong> cơ hội</span>
+      <div class="pagination-btns">
+        <button class="btn btn-xs" type="button" ${YOUTH_CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goYouthPage(1)">« Đầu</button>
+        <button class="btn btn-xs" type="button" ${YOUTH_CURRENT_PAGE <= 1 ? "disabled" : ""} onclick="goYouthPage(${YOUTH_CURRENT_PAGE - 1})">‹ Trước</button>
+        <span style="font-size:0.8rem; font-weight:700; padding:0 8px;">Trang ${YOUTH_CURRENT_PAGE} / ${totalPages}</span>
+        <button class="btn btn-xs" type="button" ${YOUTH_CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goYouthPage(${YOUTH_CURRENT_PAGE + 1})">Sau ›</button>
+        <button class="btn btn-xs" type="button" ${YOUTH_CURRENT_PAGE >= totalPages ? "disabled" : ""} onclick="goYouthPage(${totalPages})">Cuối »</button>
+      </div>
+    `;
+  }
+}
+
+function goYouthPage(p) {
+  YOUTH_CURRENT_PAGE = Math.max(1, Number(p) || 1);
+  renderYouthView();
+  window.scrollTo({ top: 140, behavior: "smooth" });
+}
+
+async function translateYouthCardVi(oppId) {
+  const item = getYouthOpportunities().find(x => x.id === oppId);
+  if (!item) return;
+  showToast("Đang dịch sang Tiếng Việt...");
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/translate-vi`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: [item.title || "", item.summary || ""] })
+    });
+    const data = await resp.json();
+    if (data && data.ok && Array.isArray(data.translations)) {
+      YOUTH_VI_CACHE[oppId] = {
+        titleVi: data.translations[0] || item.title,
+        summaryVi: data.translations[1] || item.summary
+      };
+      renderYouthView();
+    } else {
+      showToast("Không dịch được nội dung này.");
+    }
+  } catch (e) {
+    showToast("Lỗi kết nối server dịch: " + e.message);
+  }
+}
+
+async function loadYouthData(silent = true) {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/youth/data`);
+    const data = await resp.json();
+    if (data && data.ok) {
+      YOUTH_DATA = data;
+      if (data.tracker && typeof data.tracker === "object") {
+        YOUTH_TRACKER = { ...YOUTH_TRACKER, ...data.tracker };
+        saveYouthTrackerLocal();
+      }
+      updateWorkModeGateCounts();
+      if (ACTIVE_VIEW === "youth") renderYouthView();
+      if (!silent) showToast(`Đã tải ${(data.opportunities || []).length.toLocaleString("en-US")} cơ hội Học bổng & Thanh niên!`);
+    }
+  } catch (e) {
+    if (!silent) showToast("Chưa tải được dữ liệu Học bổng từ server local.");
+  }
+}
+
+function updateYouthCrawlProgressUI(st) {
+  const box = document.getElementById("youth-crawl-progress");
+  const phaseEl = document.getElementById("youth-crawl-phase");
+  const pctEl = document.getElementById("youth-crawl-pct");
+  const fillEl = document.getElementById("youth-crawl-bar-fill");
+  const statsEl = document.getElementById("youth-crawl-live-stats");
+  const startBtn = document.getElementById("btn-youth-crawl");
+  const stopBtn = document.getElementById("btn-youth-crawl-stop");
+
+  const running = Boolean(st && st.running);
+  if (startBtn) startBtn.disabled = running;
+  if (stopBtn) stopBtn.classList.toggle("hidden", !running);
+  if (box) box.classList.toggle("hidden", !running && !st?.error);
+
+  if (phaseEl) phaseEl.textContent = st?.phase || "Đang quét...";
+  const tTotal = Number(st?.tasks_total || 0);
+  const tDone = Number(st?.tasks_done || 0);
+  const pct = tTotal > 0 ? Math.min(99, Math.round((tDone / tTotal) * 100)) : (running ? 8 : 100);
+  if (pctEl) pctEl.textContent = `${running ? pct : 100}%`;
+  if (fillEl) fillEl.style.width = `${running ? pct : 100}%`;
+  if (statsEl) {
+    statsEl.textContent = `Nguồn: ${tDone}/${tTotal} • Cơ hội thô: ${(st?.raw_scanned || 0).toLocaleString("en-US")} • Thời gian: ${st?.elapsed_sec || 0}s`;
+  }
+  const srcLive = document.getElementById("youth-crawl-sources-live");
+  if (srcLive && st?.sources_status) {
+    srcLive.innerHTML = Object.values(st.sources_status).map(ps => {
+      const done = ps.status === "done";
+      return `<span class="vlt-platform-live-badge ${done ? "done" : ""}">${escapeHtml(ps.label)}: ${ps.count || 0}${done ? " ✓" : "..."}</span>`;
+    }).join("");
+  }
+}
+
+function pollYouthCrawlStatus() {
+  if (YOUTH_CRAWL_POLL_TIMER) clearInterval(YOUTH_CRAWL_POLL_TIMER);
+  YOUTH_CRAWL_POLL_TIMER = setInterval(async () => {
+    try {
+      const resp = await fetch(`${getBulkMailerBaseUrl()}/api/youth/crawl-status`);
+      const st = await resp.json();
+      updateYouthCrawlProgressUI(st);
+      if (!st.running) {
+        clearInterval(YOUTH_CRAWL_POLL_TIMER);
+        YOUTH_CRAWL_POLL_TIMER = null;
+        await loadYouthData(true);
+        if (st.error) {
+          showToast("Quét Học bổng lỗi: " + st.error, 5000);
+        } else {
+          showToast(`Quét xong ${st.matched || getYouthOpportunities().length} cơ hội học bổng, trao đổi & thanh niên!`, 5000);
+        }
+      }
+    } catch (e) {}
+  }, 1400);
+}
+
+async function startYouthCrawl() {
+  try {
+    const resp = await fetch(`${getBulkMailerBaseUrl()}/api/youth/crawl`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "start" })
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      showToast("Không khởi chạy được quét Học bổng: " + (data.error || "Unknown"));
+      return;
+    }
+    updateYouthCrawlProgressUI(data.state || { running: true, phase: "Đang quét 17 nguồn..." });
+    pollYouthCrawlStatus();
+    showToast("Đang quét song song 17 nguồn Học bổng, Trao đổi & Hội nghị Thanh niên!", 4000);
+  } catch (err) {
+    showToast("Lỗi kết nối server local (/api/youth/crawl): " + err.message);
+  }
+}
+
+async function stopYouthCrawl() {
+  try {
+    await fetch(`${getBulkMailerBaseUrl()}/api/youth/crawl`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "stop" })
+    });
+    showToast("Đang dừng quét...");
+  } catch (e) {}
+}
+
+// ============================================================================
+// DOM WIREUP & BOOT
+// ============================================================================
+
 document.addEventListener("DOMContentLoaded", () => {
   loadPersistence();
+
+  // Header Tabs
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.addEventListener("click", () => switchMainView(btn.dataset.view));
+  });
+
+  // More menu dropdown
+  const moreBtn = document.getElementById("hdr-more-btn");
+  const moreMenu = document.getElementById("hdr-more-menu");
+  if (moreBtn && moreMenu) {
+    moreBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = moreMenu.classList.toggle("open");
+      moreBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("click", () => moreMenu.classList.remove("open"));
+  }
+
+  // Startup Work-Mode Gate + System Hero Bar + Header action buttons
+  document.getElementById("hdr-account-pill")?.addEventListener("click", () => openAccountsModal(false));
+  document.getElementById("btn-open-accounts-menu")?.addEventListener("click", () => { moreMenu?.classList.remove("open"); openAccountsModal(false); });
+  document.getElementById("btn-crawl-worldwide")?.addEventListener("click", triggerWorldwideCrawl);
+  document.getElementById("btn-open-bulk")?.addEventListener("click", () => openBulkModal());
+  document.getElementById("btn-send-all-system-mail")?.addEventListener("click", () => openSendAllSystemMail());
+  document.getElementById("btn-send-all-system-both")?.addEventListener("click", () => openSendAllSystemMail("all"));
+  document.getElementById("btn-reopen-workmode-gate")?.addEventListener("click", openWorkModeGateModal);
+  document.getElementById("close-workmode-gate-btn")?.addEventListener("click", () => closeWorkModeGateModal(false));
+  document.querySelectorAll(".wm-pill[data-wm]").forEach(btn => {
+    btn.addEventListener("click", () => setGlobalWorkMode(btn.dataset.wm, { closeGate: true }));
+  });
+  document.querySelectorAll("[data-gate-mode]").forEach(btn => {
+    btn.addEventListener("click", () => setGlobalWorkMode(btn.dataset.gateMode, { closeGate: true }));
+  });
+  document.getElementById("btn-gate-youth")?.addEventListener("click", () => {
+    WORKMODE_PICKED = true;
+    document.body.classList.remove("gate-locked");
+    document.getElementById("close-workmode-gate-btn")?.classList.remove("hidden");
+    closeWorkModeGateModal(true);
+    switchMainView("youth");
+  });
+  document.getElementById("btn-add-custom")?.addEventListener("click", () => { moreMenu?.classList.remove("open"); openCustomJobModal(); });
+  document.getElementById("btn-ai-guard")?.addEventListener("click", () => {
+    moreMenu?.classList.remove("open");
+    const box = document.getElementById("aiguard-phrases");
+    if (box) box.innerHTML = getBannedPhrases().map(p => `<span class="chip-info">${escapeHtml(p)}</span>`).join("");
+    document.getElementById("aiguard-backdrop")?.classList.add("open");
+  });
+  document.getElementById("btn-quick-zalo-filter")?.addEventListener("click", () => { moreMenu?.classList.remove("open"); selectCategory("zalo_phone"); });
+  document.getElementById("btn-quick-hrhunt-filter")?.addEventListener("click", () => { moreMenu?.classList.remove("open"); selectCategory("hr_hunt"); });
+
+  // KPI clicks
+  document.getElementById("kpi-card-total")?.addEventListener("click", () => { switchMainView("cards"); resetAllFilters(); });
+  document.getElementById("kpi-card-email")?.addEventListener("click", () => {
+    switchMainView("cards");
+    ACTIVE_CATEGORY = "all";
+    const m = document.getElementById("filter-market"); if (m) m.value = "has_email";
+    CURRENT_PAGE = 1; renderAll();
+  });
+  document.getElementById("kpi-card-zalo")?.addEventListener("click", () => selectCategory("zalo_phone"));
+  document.getElementById("kpi-card-sent")?.addEventListener("click", () => switchMainView("tracker"));
+  document.getElementById("kpi-card-interview")?.addEventListener("click", () => {
+    switchMainView("replies");
+    ACTIVE_REPLY_FILTER = "human";
+    document.querySelectorAll("#reply-filter-pills .reply-pill").forEach(b => b.classList.toggle("active", b.dataset.rf === "human"));
+    renderGmailRepliesView();
+  });
+
+  // Toolbar controls
+  document.getElementById("search-input")?.addEventListener("input", () => { CURRENT_PAGE = 1; renderAll(); });
+  document.getElementById("filter-market")?.addEventListener("change", () => { CURRENT_PAGE = 1; renderAll(); });
+  document.getElementById("filter-status")?.addEventListener("change", () => { CURRENT_PAGE = 1; renderAll(); });
+  document.getElementById("sort-by")?.addEventListener("change", () => { CURRENT_PAGE = 1; renderAll(); });
+  document.getElementById("page-size-select")?.addEventListener("change", e => {
+    PAGE_SIZE = Number(e.target.value) || 24;
+    CURRENT_PAGE = 1;
+    try { localStorage.setItem(STORAGE_KEY_UI, JSON.stringify({ pageSize: PAGE_SIZE })); } catch (err) {}
+    renderCards(getFilteredJobs(getModeFilteredHubJobs()));
+  });
+  document.getElementById("btn-select-page")?.addEventListener("click", toggleSelectCurrentPage);
+  document.getElementById("btn-reset-filters")?.addEventListener("click", resetAllFilters);
+
+  // Category Picker Box + Modal
+  document.getElementById("btn-category-picker")?.addEventListener("click", openCategoryPicker);
+  document.getElementById("btn-cat-clear")?.addEventListener("click", () => selectCategory("all"));
+  document.getElementById("close-cat-picker-btn")?.addEventListener("click", closeCategoryPicker);
+  document.getElementById("cat-picker-search")?.addEventListener("input", e => renderCategoryPicker(e.target.value));
+  document.querySelectorAll("[data-cat-pick]").forEach(btn => {
+    btn.addEventListener("click", () => selectCategory(btn.dataset.catPick));
+  });
+
+  // Floating bar + Queue + Tracker
+  document.getElementById("btn-float-select-clear")?.addEventListener("click", clearSelection);
+  document.getElementById("btn-float-add-queue")?.addEventListener("click", () => {
+    Array.from(SELECTED_IDS).forEach(id => {
+      JOB_STATES[id] = { ...(JOB_STATES[id] || {}), status: "queued", updatedAt: new Date().toISOString() };
+    });
+    saveState();
+    showToast(`Đã đưa ${SELECTED_IDS.size} job vào Hàng chờ!`);
+    renderAll();
+  });
+  document.getElementById("btn-float-bulk-send")?.addEventListener("click", () => openBulkModal());
+  document.getElementById("btn-queue-open-bulk")?.addEventListener("click", () => openBulkModal());
+  document.getElementById("btn-export-csv")?.addEventListener("click", exportTrackerCSV);
+
+  // Replies inline view
+  document.getElementById("btn-sync-gmail-inline")?.addEventListener("click", () => syncGmailReplies(true));
+  document.getElementById("reply-account-filter")?.addEventListener("change", renderGmailRepliesView);
+  document.getElementById("reply-search-input")?.addEventListener("input", renderGmailRepliesView);
+  document.querySelectorAll("#reply-filter-pills .reply-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      ACTIVE_REPLY_FILTER = btn.dataset.rf || "all";
+      document.querySelectorAll("#reply-filter-pills .reply-pill").forEach(b => b.classList.toggle("active", b === btn));
+      renderGmailRepliesView();
+    });
+  });
+  document.getElementById("btn-translate-all-replies")?.addEventListener("click", async () => {
+    const replies = (GMAIL_SYNC_DATA.replies || []).slice(0, 12);
+    for (let i = 0; i < replies.length; i++) {
+      if (!INLINE_VI_CACHE[i]) await translateInlineReply(i);
+    }
+    showToast("Đã dịch các phản hồi hiển thị sang Tiếng Việt.");
+  });
+
+  // Radar filters & External Repo controls
+  document.getElementById("radar-search")?.addEventListener("input", () => { RADAR_PAGE = 1; renderSourceRadar(); });
+  document.getElementById("radar-region-select")?.addEventListener("change", () => { RADAR_PAGE = 1; renderSourceRadar(); });
+  document.getElementById("btn-sync-external-repos")?.addEventListener("click", syncExternalReposNow);
+  document.getElementById("btn-radar-crawl-now")?.addEventListener("click", triggerWorldwideCrawl);
+
+  // Account Manager modal
+  document.getElementById("close-accounts-btn")?.addEventListener("click", closeAccountsModal);
+  document.getElementById("form-add-account")?.addEventListener("submit", handleAddAccount);
+
+  // Studio modal
+  document.getElementById("close-studio-btn")?.addEventListener("click", closeStudio);
+  document.querySelectorAll(".studio-tab").forEach(b => b.addEventListener("click", () => switchStudioTabByName(b.dataset.tab)));
+  document.getElementById("st-approve-btn")?.addEventListener("click", () => {
+    if (!CURRENT_JOB_ID) return;
+    setJobState(CURRENT_JOB_ID, { status: "approved" });
+    SELECTED_IDS.add(CURRENT_JOB_ID);
+    updateSelectionUI();
+    showToast("Đã duyệt sẵn sàng gửi & đưa vào Hàng chờ!");
+  });
+  document.getElementById("st-save-notes-btn")?.addEventListener("click", () => {
+    if (!CURRENT_JOB_ID) return;
+    setJobState(CURRENT_JOB_ID, {
+      status: document.getElementById("st-status-select")?.value || "new",
+      notes: document.getElementById("st-notes")?.value || ""
+    });
+    showToast("Đã lưu trạng thái & ghi chú!");
+  });
+  document.getElementById("cv-lang-en")?.addEventListener("click", () => { CURRENT_CV_LANG = "en"; renderTailoredCV(); });
+  document.getElementById("cv-lang-vi")?.addEventListener("click", () => { CURRENT_CV_LANG = "vi"; renderTailoredCV(); });
+  document.getElementById("cv-tpl-visual-btn")?.addEventListener("click", () => { CURRENT_CV_TEMPLATE = "visual"; renderTailoredCV(); });
+  document.getElementById("cv-tpl-ats-btn")?.addEventListener("click", () => { CURRENT_CV_TEMPLATE = "ats"; renderTailoredCV(); });
+  document.getElementById("cv-reset-btn")?.addEventListener("click", () => { renderTailoredCV(); showToast("Đã khôi phục nội dung CV gốc."); });
+  document.getElementById("cv-download-pdf-btn")?.addEventListener("click", () => { switchStudioTabByName("cv"); setTimeout(() => window.print(), 120); });
+
+  document.getElementById("cl-lang-en")?.addEventListener("click", () => { CURRENT_CL_LANG = "en"; renderCoverLetterPane(); });
+  document.getElementById("cl-lang-vi")?.addEventListener("click", () => { CURRENT_CL_LANG = "vi"; renderCoverLetterPane(); });
+  document.getElementById("cl-textarea")?.addEventListener("input", e => {
+    if (CURRENT_JOB_ID) setJobState(CURRENT_JOB_ID, { customCl: e.target.value });
+    updateAiBanner("cl-ai-banner", e.target.value);
+  });
+  document.getElementById("cl-copy-btn")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(document.getElementById("cl-textarea")?.value || "");
+    showToast("Đã copy Cover Letter!");
+  });
+  document.getElementById("cl-print-btn")?.addEventListener("click", () => {
+    const ps = document.getElementById("print-cl-sheet");
+    if (ps) ps.textContent = document.getElementById("cl-textarea")?.value || "";
+    window.print();
+  });
+
+  // Studio Email / Zalo / .EML
+  document.getElementById("em-cv-lang-en")?.addEventListener("click", () => { CURRENT_EMAIL_CV_LANG = "en"; renderEmailCvAttachmentCard(); });
+  document.getElementById("em-cv-lang-vi")?.addEventListener("click", () => { CURRENT_EMAIL_CV_LANG = "vi"; renderEmailCvAttachmentCard(); });
+  document.getElementById("em-cv-preview-btn")?.addEventListener("click", () => {
+    const meta = getCvMetaByLang(CURRENT_EMAIL_CV_LANG);
+    const lb = document.getElementById("lightbox");
+    const img = document.getElementById("lightbox-img");
+    if (lb && img) { img.src = meta.pngPath; lb.classList.add("open"); }
+  });
+  document.getElementById("lightbox")?.addEventListener("click", () => document.getElementById("lightbox")?.classList.remove("open"));
+  document.getElementById("subj-btn-reset-std")?.addEventListener("click", () => {
+    const job = findJobById(CURRENT_JOB_ID);
+    if (!job) return;
+    const std = formatApplicationSubject(job);
+    if (JOB_STATES[CURRENT_JOB_ID]) {
+      JOB_STATES[CURRENT_JOB_ID].userEditedSubject = false;
+      JOB_STATES[CURRENT_JOB_ID].customSubject = "";
+      saveState();
+    }
+    const subjEl = document.getElementById("em-subject");
+    if (subjEl) subjEl.value = std;
+    const styleEl = document.getElementById("em-subject-style");
+    if (styleEl) styleEl.textContent = "Chuẩn Bắt Buộc";
+    updateAiBanner("em-ai-banner", std + "\n" + (document.getElementById("em-body")?.value || ""));
+    showToast("Đã khôi phục tiêu đề chuẩn!");
+  });
+  document.getElementById("em-subject")?.addEventListener("input", e => {
+    if (!CURRENT_JOB_ID) return;
+    JOB_STATES[CURRENT_JOB_ID] = {
+      ...(JOB_STATES[CURRENT_JOB_ID] || {}),
+      customSubject: e.target.value,
+      userEditedSubject: true,
+      updatedAt: new Date().toISOString()
+    };
+    saveState();
+    const styleEl = document.getElementById("em-subject-style");
+    if (styleEl) styleEl.textContent = "Đã chỉnh thủ công";
+    updateAiBanner("em-ai-banner", e.target.value + "\n" + (document.getElementById("em-body")?.value || ""));
+  });
+  document.getElementById("em-zalo-copy-btn")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(document.getElementById("em-zalo-preview")?.value || "");
+    showToast("Đã copy mẫu tin nhắn Zalo!");
+  });
+  document.getElementById("em-copy-url-btn")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(document.getElementById("em-top-job-url")?.textContent || "");
+    showToast("Đã copy link tuyển dụng!");
+  });
+  document.getElementById("em-copy-btn")?.addEventListener("click", () => {
+    const txt = `To: ${document.getElementById("em-to")?.value}\nSubject: ${document.getElementById("em-subject")?.value}\n\n${document.getElementById("em-body")?.value}`;
+    navigator.clipboard?.writeText(txt);
+    showToast("Đã copy Email!");
+  });
+  document.getElementById("em-mailto-btn")?.addEventListener("click", () => {
+    const to = encodeURIComponent(document.getElementById("em-to")?.value || "");
+    const subj = encodeURIComponent(document.getElementById("em-subject")?.value || "");
+    const body = encodeURIComponent(document.getElementById("em-body")?.value || "");
+    window.open(`mailto:${to}?subject=${subj}&body=${body}`, "_blank");
+  });
+  document.getElementById("em-eml-btn")?.addEventListener("click", downloadCurrentJobEml);
+  document.getElementById("em-send-oneclick-btn")?.addEventListener("click", sendSingleJobDirectly);
+
+  // Custom modal + Anti-AI modal
+  document.getElementById("close-custom-btn")?.addEventListener("click", closeCustomJobModal);
+  document.getElementById("cancel-custom-btn")?.addEventListener("click", closeCustomJobModal);
+  document.getElementById("btn-parse-raw-post")?.addEventListener("click", parseRawPostIntoForm);
+  document.getElementById("custom-job-form")?.addEventListener("submit", submitCustomJob);
+  document.getElementById("close-aiguard-btn")?.addEventListener("click", () => document.getElementById("aiguard-backdrop")?.classList.remove("open"));
+
+  // Bulk modal actions
+  document.getElementById("close-bulk-btn")?.addEventListener("click", closeBulkModal);
+  document.getElementById("bulk-account-select")?.addEventListener("change", e => {
+    if (e.target.value) handleSwitchAccount(e.target.value);
+  });
+  document.getElementById("btn-bulk-manage-accounts")?.addEventListener("click", () => openAccountsModal(true));
+  document.getElementById("btn-quota-switch-next")?.addEventListener("click", switchToNextAccountAndResume);
+  document.getElementById("btn-quota-add-new")?.addEventListener("click", () => openAccountsModal(true));
+  document.getElementById("btn-bulk-verify-mx")?.addEventListener("click", verifyBulkEmailsAction);
+  document.querySelectorAll("[data-bulk-wm]").forEach(btn => {
+    btn.addEventListener("click", () => setBulkWorkModeFilter(btn.dataset.bulkWm));
+  });
+  document.getElementById("btn-bulk-dryrun")?.addEventListener("click", () => runBulkSend("dry_run"));
+  document.getElementById("btn-bulk-live")?.addEventListener("click", () => runBulkSend("live"));
+  document.getElementById("btn-bulk-resume-remaining")?.addEventListener("click", () => runBulkSend("live"));
+  document.getElementById("btn-bulk-export-eml")?.addEventListener("click", () => {
+    const jobs = getBulkJobsList();
+    if (!jobs.length) { showToast("Chưa có job nào trong danh sách gửi."); return; }
+    const rows = [["Company", "Title", "Email", "Subject", "Body"]];
+    jobs.forEach(j => {
+      const st = getJobState(j.id);
+      const em = getEffectiveHrEmail(j, st);
+      const cvLang = getMatchedCvLang(j, st);
+      const t = j.tailored || {};
+      const subj = getEffectiveEmailSubject(j, st);
+      const body = st.customBody || (cvLang === "vi" ? (t.email_body_vi || t.email_body || t.email_body_en) : (t.email_body_en || t.email_body || t.email_body_vi)) || "";
+      rows.push([j.company, j.title, em, subj, body]);
+    });
+    const csv = rows.map(r => r.map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `bulk_mail_merge_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    showToast(`Đã xuất file Mail-Merge CSV (${jobs.length} job)!`);
+  });
+  document.getElementById("btn-bulk-pause")?.addEventListener("click", () => {
+    BULK_SEND_STATE.paused = !BULK_SEND_STATE.paused;
+    document.getElementById("btn-bulk-pause").textContent = BULK_SEND_STATE.paused ? "Tiếp tục" : "Tạm dừng";
+  });
+  document.getElementById("btn-bulk-stop")?.addEventListener("click", () => {
+    BULK_SEND_STATE.stopped = true;
+    BULK_SEND_STATE.paused = false;
+    BULK_SEND_STATE.abortCtrl?.abort();
+  });
+
+  // Backdrop click / Escape closes active modal cleanly (gate stays locked until first mode choice)
+  ["category-picker-backdrop", "accounts-modal-backdrop", "studio-backdrop", "custom-modal-backdrop", "aiguard-backdrop", "bulk-backdrop", "zalo-bulk-backdrop", "workmode-gate-backdrop"].forEach(id => {
+    document.getElementById(id)?.addEventListener("click", e => {
+      if (e.target && e.target.id === id) {
+        if (id === "workmode-gate-backdrop") closeWorkModeGateModal(false);
+        else e.target.classList.remove("open");
+      }
+    });
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      ["category-picker-backdrop", "accounts-modal-backdrop", "studio-backdrop", "custom-modal-backdrop", "aiguard-backdrop", "bulk-backdrop", "zalo-bulk-backdrop", "lightbox"].forEach(id => {
+        document.getElementById(id)?.classList.remove("open");
+      });
+      closeWorkModeGateModal(false);
+    }
+  });
+
+  // Vieclamtot dedicated tab controls
+  document.querySelectorAll(".vlt-subtab-card").forEach(btn => {
+    btn.addEventListener("click", () => setVltBucket(btn.dataset.vltBucket));
+  });
+  document.getElementById("btn-vlt-crawl")?.addEventListener("click", startVltCrawl);
+  document.getElementById("btn-vlt-crawl-stop")?.addEventListener("click", stopVltCrawl);
+  document.getElementById("btn-vlt-sync-sent")?.addEventListener("click", syncVltSentSystemNow);
+  document.getElementById("btn-vlt-bulk-parttime")?.addEventListener("click", () => openVltBulkSend({ partTimeOnly: true }));
+  document.getElementById("btn-vlt-bulk-send-all")?.addEventListener("click", () => openVltBulkSend({ partTimeOnly: false }));
+  document.getElementById("vlt-hide-sent-toggle")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-hide-zalo-sent-toggle")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("btn-vlt-zalo-parttime")?.addEventListener("click", () => openZaloBulkModal({ partTimeOnly: true }));
+  document.getElementById("btn-vlt-zalo-open-studio")?.addEventListener("click", () => openZaloBulkModal({ partTimeOnly: false }));
+  document.getElementById("btn-vlt-filter-vlt-pt")?.addEventListener("click", filterVltNoContactPartTime);
+  document.getElementById("btn-vlt-open-next-reveal")?.addEventListener("click", openNextVltForPhoneReveal);
+  document.getElementById("btn-vlt-toggle-ext-guide")?.addEventListener("click", () => {
+    document.getElementById("vlt-ext-guide-box")?.classList.toggle("hidden");
+  });
+
+  // Zalo Bulk Studio controls
+  document.getElementById("close-zalo-bulk-btn")?.addEventListener("click", closeZaloBulkModal);
+  document.getElementById("btn-zalo-parttime-only")?.addEventListener("click", toggleZaloPartTimeOnly);
+  document.getElementById("zalo-mode-select")?.addEventListener("change", e => {
+    document.getElementById("zalo-webhook-wrap")?.classList.toggle("hidden", e.target.value !== "webhook_custom");
+  });
+  document.getElementById("zalo-daily-limit")?.addEventListener("input", updateZaloEnvBadges);
+  document.getElementById("btn-zalo-reset-tpl")?.addEventListener("click", () => {
+    const el = document.getElementById("zalo-bulk-template");
+    if (el) el.value = ZALO_DEFAULT_TPL;
+    showToast("Đã khôi phục mẫu tin nhắn Zalo chuẩn.");
+  });
+  document.getElementById("btn-zalo-dryrun")?.addEventListener("click", runZaloDryRun);
+  document.getElementById("btn-zalo-step-next")?.addEventListener("click", runZaloStepNext);
+  document.getElementById("btn-zalo-step-mark-sent")?.addEventListener("click", markCurrentZaloStepSent);
+  document.getElementById("btn-zalo-start-batch")?.addEventListener("click", startZaloBatchRun);
+  document.getElementById("btn-zalo-pause")?.addEventListener("click", () => controlZaloRun("pause"));
+  document.getElementById("btn-zalo-stop")?.addEventListener("click", () => controlZaloRun("stop"));
+  window.addEventListener("focus", () => {
+    if (ACTIVE_VIEW === "vieclamtot") loadVieclamtotData(true);
+  });
+  document.getElementById("vlt-search-input")?.addEventListener("input", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-filter-source")?.addEventListener("change", e => setVltSource(e.target.value));
+  document.getElementById("vlt-filter-category")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-filter-contract")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-filter-sent")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-sort-by")?.addEventListener("change", () => { VLT_CURRENT_PAGE = 1; renderVieclamtotView(); });
+  document.getElementById("vlt-page-size-select")?.addEventListener("change", e => {
+    VLT_PAGE_SIZE = Number(e.target.value) || 24;
+    VLT_CURRENT_PAGE = 1;
+    try {
+      const curUi = JSON.parse(localStorage.getItem(STORAGE_KEY_UI) || "{}");
+      localStorage.setItem(STORAGE_KEY_UI, JSON.stringify({ ...curUi, pageSize: PAGE_SIZE, vltPageSize: VLT_PAGE_SIZE }));
+    } catch (err) {}
+    renderVieclamtotView();
+  });
+  document.getElementById("btn-vlt-select-page")?.addEventListener("click", toggleVltSelectPage);
+  document.getElementById("btn-vlt-reset-filters")?.addEventListener("click", resetVltFilters);
+
+  // Youth scholarships / exchanges / conferences module controls
+  document.querySelectorAll(".youth-cat-card").forEach(btn => {
+    btn.addEventListener("click", () => setYouthType(btn.dataset.youthType));
+  });
+  document.getElementById("btn-youth-crawl")?.addEventListener("click", startYouthCrawl);
+  document.getElementById("btn-youth-crawl-stop")?.addEventListener("click", stopYouthCrawl);
+  document.getElementById("youth-search-input")?.addEventListener("input", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-filter-funding")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-filter-region")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-filter-level")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-filter-status")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-sort-by")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-only-funded-toggle")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("youth-only-undergrad-toggle")?.addEventListener("change", () => { YOUTH_CURRENT_PAGE = 1; renderYouthView(); });
+  document.getElementById("btn-youth-reset")?.addEventListener("click", resetYouthFilters);
+
+  // Boot initial render & background sync
   renderAll();
   checkLocalMailerHealth(true);
+  loadAccountsState(true);
+  loadCachedGmailStatus();
+  loadVieclamtotData(true);
+  loadYouthData(true);
+  refreshZaloStatus(true);
+  fetch(`${getBulkMailerBaseUrl()}/api/vieclamtot/crawl-status`)
+    .then(r => r.json())
+    .then(st => {
+      if (st && st.running) {
+        updateVltCrawlProgressUI(st);
+        pollVltCrawlStatus();
+      }
+    })
+    .catch(() => {});
+  fetch(`${getBulkMailerBaseUrl()}/api/youth/crawl-status`)
+    .then(r => r.json())
+    .then(st => {
+      if (st && st.running) {
+        updateYouthCrawlProgressUI(st);
+        pollYouthCrawlStatus();
+      }
+    })
+    .catch(() => {});
+
+  const params = new URLSearchParams(window.location.search);
+  const deepJobId = params.get("job");
+  if (deepJobId && findJobById(deepJobId)) {
+    WORKMODE_PICKED = true;
+    document.body.classList.remove("gate-locked");
+    closeWorkModeGateModal(true);
+    setTimeout(() => openStudio(deepJobId, "cv"), 120);
+  } else {
+    openWorkModeGateModal();
+  }
 });

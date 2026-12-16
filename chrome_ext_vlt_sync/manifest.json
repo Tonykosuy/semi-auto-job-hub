@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Job Hub - Đồng Bộ SĐT Việc Làm Tốt",
+  "version": "1.0.0",
+  "description": "Tự động lưu SĐT nhà tuyển dụng về Semi-Auto Job Hub ngay sau khi bạn bấm 'Hiện số' trên Việc Làm Tốt.",
+  "permissions": [],
+  "host_permissions": [
+    "http://127.0.0.1:8787/*",
+    "http://localhost:8787/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vieclamtot.com/*.htm*",
+        "https://vieclamtot.com/*.htm*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
